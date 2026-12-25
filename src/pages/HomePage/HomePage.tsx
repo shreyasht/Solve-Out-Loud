@@ -6,6 +6,7 @@ import { useSettings } from "../../app/providers/SettingsProvider";
 import type { CodingProblem, SessionKind } from "../../entities/coding";
 import { loadInterviews } from "../../processes/interview";
 import { useBackClosesDialog } from "../../shared/lib/backButton";
+import { keepOldAudioOnDisk } from "../../shared/lib/storage/browserStorage";
 import { restoreFromBackup, restoredText } from "../../shared/lib/storage/restoreBackup";
 import { isManagerLevel } from "../../entities/settings/model/types";
 import { QUESTIONS } from "../../features/questions";
@@ -54,6 +55,18 @@ export function HomePage({ onOpenScores, onOpenInterviews, onOpenSettings, onNew
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A little after the page shows, so it doesn't slow that down. Stops when you go on to an interview.
+  useEffect(() => {
+    const leaving = new AbortController();
+    const timer = setTimeout(() => {
+      keepOldAudioOnDisk(leaving.signal).catch((err) => console.warn("Could not move old audio to the backup folder:", err));
+    }, 3000);
+    return () => {
+      clearTimeout(timer);
+      leaving.abort();
+    };
+  }, [settings.backupDir, settings.backupEnabled]);
 
   function startCoding(problem: CodingProblem) {
     setStarting({ title: problem.title, start: (...setup) => onStartCoding(problem, ...setup) });
