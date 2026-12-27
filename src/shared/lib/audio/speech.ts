@@ -112,7 +112,11 @@ export function pauseSpeaking(): void {
 }
 
 export function resumeSpeaking(): void {
-  if (!paused || onHold) return;
+  if (!onHold) unpause();
+}
+
+function unpause(): void {
+  if (!paused) return;
   paused = false;
   markResumed();
   void audioCtx?.resume().catch(() => undefined);
@@ -236,7 +240,7 @@ function startKokoroQueue(voiceName?: string, hooks: SpeechHooks = {}): ClipQueu
 
   void (async () => {
     audioCtx = audioCtx ?? new AudioContext();
-    if (audioCtx.state === "suspended" && !paused) await audioCtx.resume().catch(() => undefined);
+    if (audioCtx.state !== "running" && !paused) await audioCtx.resume().catch(() => undefined);
     const ctx = audioCtx;
     let i = 0;
     try {
@@ -311,20 +315,33 @@ export function stopSpeaking(): void {
   current = null;
   saidPieces = [];
   if (browserSpeechSupported()) window.speechSynthesis.cancel();
-  resumeSpeaking();
+  // A sample may have been playing while the interview is paused.
+  if (onHold) pauseSpeaking();
+  else resumeSpeaking();
 }
 
 export function speakText(text: string, voiceName?: string): void {
   const plain = stripMarkdown(text);
   if (!plain) return;
   stopSpeaking();
+  say(plain, voiceName);
+}
+
+/** Play in Settings. It's heard even while the interview behind it is paused, and Hobbs stays on hold. */
+export function playSample(text: string, voiceName?: string): void {
+  stopSpeaking();
+  unpause();
+  say(stripMarkdown(text), voiceName, { onFinished: () => onHold && pauseSpeaking() });
+}
+
+function say(plain: string, voiceName?: string, hooks: SpeechHooks = {}): void {
   if (kokoroAvailable()) {
-    const queue = startKokoroQueue(voiceName);
+    const queue = startKokoroQueue(voiceName, hooks);
     for (const chunk of splitIntoChunks(plain, 300)) queue.add(chunk);
     queue.close();
     return;
   }
-  speakWithBrowser(plain, voiceName);
+  speakWithBrowser(plain, voiceName, true, hooks);
 }
 
 export type SpeechStream = {

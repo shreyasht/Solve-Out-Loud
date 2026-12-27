@@ -5,7 +5,7 @@ import { normalizeTargetLevel, targetLevelLabels, type Settings, type TargetLeve
 import { PhoneReviewDialog } from "../../features/phone";
 import { Button } from "../../shared/components/ui/button";
 import { fetchLocalAiInfo, type LocalAiInfo } from "../../shared/lib/ai/localMode";
-import { speakText, stopSpeaking, useKokoroVoices, useSpeechVoices } from "../../shared/lib/audio/speech";
+import { playSample, stopSpeaking, useKokoroVoices, useSpeechVoices } from "../../shared/lib/audio/speech";
 import { useBackClosesDialog } from "../../shared/lib/backButton";
 import { restoreFromBackup, restoredText } from "../../shared/lib/storage/restoreBackup";
 import { Choice, Group, NumberField, PlainRow, Switch, Text } from "./fields";
@@ -123,7 +123,7 @@ function VoiceSection({ settings, set, name }: SectionProps) {
               variant="outline"
               size="sm"
               onClick={() =>
-                speakText(`Hi, I'm ${name}, and I'll be your interviewer today. Walk me through your design.`, kokoro ? undefined : settings.replyVoice)
+                playSample(`Hi, I'm ${name}, and I'll be your interviewer today. Walk me through your design.`, kokoro ? undefined : settings.replyVoice)
               }
             >
               Play
