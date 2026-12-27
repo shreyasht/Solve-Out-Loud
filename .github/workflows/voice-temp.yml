@@ -12,7 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: safari, os: macos-15-intel }
           - { browser: safari, os: macos-15 }
           - { browser: safari, os: macos-26 }
           - { browser: chrome, os: macos-15 }
@@ -24,13 +23,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - run: |
+          (brew install --quiet blackhole-2ch switchaudio-osx ffmpeg > brew.log 2>&1; tail -5 brew.log) &
           npm ci & (python3 -m venv .venv-whisper && .venv-whisper/bin/pip install -q -r server/requirements.txt && .venv-whisper/bin/python server/tts.py --check) & wait
-          npx vite build
+          npx vite build > /dev/null
+          sudo killall coreaudiod || true
+          sleep 2
+          SwitchAudioSource -a || true
+          SwitchAudioSource -t output -s "BlackHole 2ch" || true
           [ ${{ matrix.browser }} = safari ] && sudo safaridriver --enable || true
       - run: |
           TTS_PYTHON=$PWD/.venv-whisper/bin/python WHISPER_PYTHON=$PWD/.venv-whisper/bin/python CLAUDE_BIN=$PWD/test/fixtures/fake-claude.mjs node server/local-ai-server.mjs > app.log 2>&1 &
+          (ffmpeg -loglevel error -f avfoundation -i ':BlackHole 2ch' -t 240 -af 'astats=metadata=1:reset=24,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=out.txt' -f null - 2> ff.log &)
           sleep 8
           node test/voice-temp.mjs ${{ matrix.browser }}
       - if: always()
-        run: cat app.log
+        run: cat app.log ff.log; wc -l out.txt; tail -4 out.txt

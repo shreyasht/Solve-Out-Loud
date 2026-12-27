@@ -1,5 +1,8 @@
 // Temporary: presses Play in Settings in a real browser and measures the sound. node test/voice-temp.mjs safari|chrome
 import { spawn, execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+/** The loudest the Mac itself was putting out, in dB, since line `from` of the recording of its output. */
+const lines = () => { try { return readFileSync("out.txt", "utf8").split("\n").filter((l) => l.includes("Peak_level")); } catch { return []; } };
 const which = process.argv[2];
 const APP = "http://127.0.0.1:5180";
 const PORT = 4455;
@@ -56,6 +59,7 @@ const pick = (voice) => js(`const el = [...document.querySelectorAll("select")].
 const play = () => click(`//div[@class="settings-page"]//button[text()="Play"]`);
 async function heard(name, seconds = 12) {
   let r;
+  const from = lines().length;
   const end = Date.now() + seconds * 1000;
   do {
     await wait(300);
@@ -63,7 +67,7 @@ async function heard(name, seconds = 12) {
   } while (r.ms === null && Date.now() < end);
   await wait(900);
   const peak = await js("return +window.__v.peak.toFixed(3)");
-  console.log(`${r.ms === null ? "SILENT" : "heard "} ${name} ${JSON.stringify({ ...r, peak })}`);
+  console.log(`${r.ms === null ? "SILENT" : "heard "} ${name} ${JSON.stringify({ ...r, peak, macOutputDb: lines().slice(from).map((l) => Number(l.split('=')[1])).filter(Number.isFinite).reduce((a, b) => Math.max(a, b), -200), n: lines().length - from })}`);
 }
 const toVoice = async () => { await click(`//button[@aria-label="Settings"]`); await click(`//nav[@aria-label="Settings"]//button[contains(., "Voice")]`);
   for (let i = 0; i < 60 && String(await pick("hf_alpha")).startsWith("no"); i++) await wait(500); };
