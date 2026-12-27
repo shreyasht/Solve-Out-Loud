@@ -78,13 +78,15 @@ describe.each([
     await withServer(backend, async ({ loaded, call }) => {
       await vi.waitFor(() => expect(names(loaded)).toEqual(all), patiently);
       const interview = new AbortController();
-      await call("/api/interview", { signal: interview.signal });
+      // Kept until the end: Node closes the connection of a response nothing holds on to.
+      const running = await call("/api/interview", { signal: interview.signal });
       const before = loaded();
       // A request that comes and goes doesn't start the countdown either.
       await call("/api/tts/voices");
       await wait(IDLE_MS * 3);
       expect(loaded()).toEqual(before);
 
+      expect(running.bodyUsed).toBe(false);
       interview.abort();
       await wait(IDLE_MS / 2);
       expect(loaded()).toEqual(before);
