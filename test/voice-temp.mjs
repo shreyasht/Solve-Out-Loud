@@ -76,7 +76,7 @@ try {
   for (const v of ["hf_alpha", "hf_beta", "hm_omega", "hm_psi", "bm_george"]) { await pick(v); await play(); await heard(v); }
   for (const v of ["hf_alpha", "hf_beta", "hm_omega", "hf_alpha"]) { await pick(v); await play(); await wait(150); }
   await heard("4 quick presses");
-  execSync("pkill -f 'tts.py --serve'"); await wait(500);
+  try { execSync("pkill -f 'tts.py --serve'"); } catch {} await wait(500);
   await play(); await heard("voice engine was stopped", 25);
   await back();
   // A leadership round
