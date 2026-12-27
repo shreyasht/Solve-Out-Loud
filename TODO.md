@@ -5,10 +5,9 @@ point of view (December 2026). Pick one up, or open an issue to talk it through 
 
 | # | What | Why it matters | Who |
 |---|---|---|---|
-| 1 | **Add a demo GIF** at the top of the README (steps in [docs/RECORDING_A_DEMO.md](docs/RECORDING_A_DEMO.md)). | It's the first thing visitors see, and right now it's a placeholder. | Maintainer |
 | 3 | **Finish small details:** add a `repository` field to `package.json`. | Tools and visitors can find the source. | Open to anyone |
 | 6 | **Add code style checks:** ESLint and Prettier, run in CI. | Keeps contributions consistent. | Open to anyone |
-| 7 | **Publish a first release:** a version tag, a changelog, and CI and license badges in the README. | Shows the project is maintained and gives people a version to refer to. | Maintainer (tag); anyone (changelog, badges) |
+| 7 | **Publish a first release:** a version tag and a changelog. | Shows the project is maintained and gives people a version to refer to. | Maintainer (tag); anyone (changelog) |
 | 8 | **Offer a text-only quick start** that skips Whisper and Kokoro (no Python, no 355 MB of models), with voice as an optional next step. | Lets people try it in a couple of minutes. | Open to anyone |
 | 9 | **Add a roadmap and "good first issue" labels** on GitHub issues. | Gives helpers an easy place to start. | Maintainer (labels); anyone (roadmap) |
 | 10 | **Set the repository description and topics** on GitHub. | Helps people find the project. | Maintainer |
