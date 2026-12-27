@@ -1,0 +1,30 @@
+{
+  "title": "Parcel Lockers",
+  "className": "Lockers",
+  "build": [{ "name": "small", "type": "int" }, { "name": "large", "type": "int" }],
+  "methods": [
+    { "name": "drop", "params": [{ "name": "parcel", "type": "String" }, { "name": "size", "type": "String" }], "returns": "String" },
+    { "name": "collect", "params": [{ "name": "parcel", "type": "String" }], "returns": "String" },
+    { "name": "free", "params": [], "returns": "int" }
+  ],
+  "rules": "`Lockers(small, large)` says how many lockers there are of each size, numbered from 1 within their size: S1, S2, L1.\n`drop(parcel, size)` puts a parcel in a locker and returns its name, or \"FULL\" if none fits.\n`collect(parcel)` empties the locker and returns its name, or \"NOT HERE\".\n`free()` returns how many lockers are empty.\n\nA small parcel goes in a small locker, or in a large one if no small one is empty. A large parcel needs a large one. The lowest free number comes first.",
+  "limits": ["Sizes are \"small\" and \"large\"", "Every parcel has its own name"],
+  "examples": [
+    { "name": "one", "build": [1, 1], "calls": [{ "call": "drop", "args": ["P1", "small"], "gives": "S1" }, { "call": "drop", "args": ["P2", "small"], "gives": "L1" }, { "call": "drop", "args": ["P3", "large"], "gives": "FULL" }] },
+    { "name": "two", "build": [1, 0], "calls": [{ "call": "collect", "args": ["P1"], "gives": "NOT HERE" }, { "call": "free", "args": [], "gives": 1 }] }
+  ],
+  "hidden": [
+    { "name": "lowest number after a collect", "build": [2, 0], "calls": [{ "call": "drop", "args": ["A", "small"], "gives": "S1" }, { "call": "drop", "args": ["B", "small"], "gives": "S2" }, { "call": "collect", "args": ["A"], "gives": "S1" }, { "call": "drop", "args": ["C", "small"], "gives": "S1" }] },
+    { "name": "collecting twice", "build": [1, 0], "calls": [{ "call": "drop", "args": ["A", "small"], "gives": "S1" }, { "call": "collect", "args": ["A"], "gives": "S1" }, { "call": "collect", "args": ["A"], "gives": "NOT HERE" }] },
+    { "name": "a method that isn't there", "build": [1, 0], "calls": [{ "call": "open", "args": [], "gives": 1 }] },
+    { "name": "a number for a text", "build": [1, 0], "calls": [{ "call": "collect", "args": [7], "gives": "S1" }] },
+    { "name": "an argument too few", "build": [1, 0], "calls": [{ "call": "drop", "args": ["A"], "gives": "S1" }] }
+  ],
+  "change": {
+    "say": "Some parcels are now kept cold, and there are cooled lockers for them.",
+    "statement": "The last large locker is cooled now. A parcel of size \"cold\" only fits there, and nothing else goes in it.\n\nEverything else stays as it is, and so do the methods of `Lockers`.",
+    "examples": [{ "name": "cold", "build": [0, 2], "calls": [{ "call": "drop", "args": ["A", "cold"], "gives": "L2" }, { "call": "drop", "args": ["B", "large"], "gives": "L1" }] }],
+    "hidden": [{ "name": "the cooled one stays free for cold parcels", "build": [0, 1], "calls": [{ "call": "drop", "args": ["A", "large"], "gives": "FULL" }, { "call": "free", "args": [], "gives": 1 }] }]
+  },
+  "judgeNotes": ["Which parcel fits which locker is one rule in one place.", "Someone clearly owns whether a locker is taken."]
+}

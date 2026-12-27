@@ -15,6 +15,7 @@ export type ChatDraft = {
   canvasId: string;
   interviewQuestion: string;
   interviewQuestionFull: string;
+  ownQuestion?: boolean;
   messages: ChatbotMessage[];
   savedAt: string;
 };

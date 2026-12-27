@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ClipboardPaste, List, Plus, Settings, Shuffle } from "lucide-react";
+import { ClipboardPaste, List, PenLine, Plus, Settings, Shuffle } from "lucide-react";
 import { Button } from "../../shared/components/ui/button";
 import { LevelDialog, type PickSetup } from "../../features/settings";
 import { useSettings } from "../../app/providers/SettingsProvider";
@@ -9,9 +9,9 @@ import { useBackClosesDialog } from "../../shared/lib/backButton";
 import { keepOldAudioOnDisk } from "../../shared/lib/storage/browserStorage";
 import { restoreFromBackup, restoredText } from "../../shared/lib/storage/restoreBackup";
 import { isManagerLevel } from "../../entities/settings/model/types";
-import { QUESTIONS } from "../../features/questions";
+import { OwnProblemDialog, QUESTIONS, ownTitle, type StartQuestion } from "../../features/questions";
 import { THEMES } from "../../entities/leadership";
-import { PROBLEMS, PasteQuestionDialog, setUpPasted } from "../../features/coding";
+import { PROBLEMS, PasteQuestionDialog, setUpDesign, setUpPasted } from "../../features/coding";
 import { KindIcon } from "../../widgets/KindIcon";
 import { useInterviewKind } from "../../widgets/KindTabs";
 
@@ -21,8 +21,8 @@ type Props = {
   onOpenScores: () => void;
   onOpenInterviews: () => void;
   onOpenSettings: () => void;
-  /** Start a system design interview without a question yet. */
-  onNewSession: PickSetup;
+  /** Start a system design interview on your own problem, or without one yet. */
+  onNewSession: (level: Parameters<PickSetup>[0], personality?: Parameters<PickSetup>[1], question?: StartQuestion) => Promise<void>;
   /** Open the list of problems of this kind. */
   onBrowseProblems: (kind: SessionKind) => void;
   /** Start a coding or low-level design interview on this problem. */
@@ -36,10 +36,13 @@ export function HomePage({ onOpenScores, onOpenInterviews, onOpenSettings, onNew
   const { settings } = useSettings();
   const [kind, chooseKind] = useInterviewKind();
   const [pasting, setPasting] = useState(false);
+  /** Typing a problem of their own, for system design or low-level design. */
+  const [writing, setWriting] = useState(false);
+  const [ownText, setOwnText] = useState("");
   /** Picked, and waiting for its level and interviewer. */
   const [starting, setStarting] = useState<{ title: string; start: PickSetup }>();
   const [restoreNote, setRestoreNote] = useState<string>();
-  useBackClosesDialog(pasting || Boolean(starting));
+  useBackClosesDialog(pasting || writing || Boolean(starting));
 
   // A fresh browser (or cleared site data): bring interviews back from the disk backup.
   useEffect(() => {
@@ -157,6 +160,9 @@ export function HomePage({ onOpenScores, onOpenInterviews, onOpenSettings, onNew
         <section className="home-card">
           <div className="home-card-head">
             <h2>Start a low-level design interview</h2>
+            <Button variant="outline" onClick={() => setWriting(true)}>
+              <PenLine size={15} /> Use your own problem
+            </Button>
             <Button onClick={() => onBrowseProblems(kind)}>
               <List size={16} /> Browse problems
             </Button>
@@ -180,14 +186,14 @@ export function HomePage({ onOpenScores, onOpenInterviews, onOpenSettings, onNew
         <section className="home-card">
           <div className="home-card-head">
             <h2>Start a system design interview</h2>
-            <Button variant="outline" onClick={() => setStarting({ title: "A new interview", start: onNewSession })}>
+            <Button variant="outline" onClick={() => setWriting(true)}>
               <Plus size={16} /> New interview
             </Button>
             <Button onClick={() => onBrowseProblems(kind)}>
               <List size={16} /> Browse problems
             </Button>
           </div>
-          <p className="home-hint">Pick from {QUESTIONS.length} problems, or use New interview to get a fresh question.</p>
+          <p className="home-hint">Pick from {QUESTIONS.length} problems, or start a new interview on a problem of your own.</p>
         </section>
       )}
 
@@ -198,6 +204,32 @@ export function HomePage({ onOpenScores, onOpenInterviews, onOpenSettings, onNew
             startCoding(await setUpPasted(statement));
             setPasting(false);
           }}
+        />
+      ) : null}
+
+      {writing && (kind === "system-design" || kind === "low-level-design") ? (
+        <OwnProblemDialog
+          kind={kind}
+          interviewerName={settings.interviewerName || "Hobbs"}
+          text={ownText}
+          onText={setOwnText}
+          onCancel={() => setWriting(false)}
+          onSubmit={async (full, signal) => {
+            if (kind === "low-level-design") startCoding(await setUpDesign(full, signal));
+            else {
+              const question = { title: ownTitle(full), full, own: true };
+              setStarting({ title: question.title, start: (level, personality) => onNewSession(level, personality, question) });
+            }
+            setWriting(false);
+          }}
+          onSkip={
+            kind === "system-design"
+              ? () => {
+                  setWriting(false);
+                  setStarting({ title: "A new interview", start: (level, personality) => onNewSession(level, personality) });
+                }
+              : undefined
+          }
         />
       ) : null}
 

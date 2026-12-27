@@ -208,14 +208,17 @@ export const AGENT_QUESTIONS: SampleQuestion[] = [
 
 export const QUESTIONS = [...SAMPLE_QUESTIONS, ...AGENT_QUESTIONS].sort((a, b) => a.number - b.number);
 
-/** A question picked on the Problems page, applied when the editor opens. */
-let pending: SampleQuestion | null = null;
+/** `own`: they typed it themselves, so it may be only a line. */
+export type StartQuestion = Pick<SampleQuestion, "title" | "full"> & { own?: boolean };
 
-export function setPendingQuestion(question: SampleQuestion | null): void {
+/** A question picked on the Problems page or typed on the home page, applied when the editor opens. */
+let pending: StartQuestion | null = null;
+
+export function setPendingQuestion(question: StartQuestion | null): void {
   pending = question;
 }
 
-export function takePendingQuestion(): SampleQuestion | null {
+export function takePendingQuestion(): StartQuestion | null {
   const q = pending;
   pending = null;
   return q;

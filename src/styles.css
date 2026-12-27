@@ -1084,6 +1084,10 @@ button {
   }
 }
 
+.own-problem.ui-dialog-content { width: min(520px, calc(100vw - 32px)); }
+.own-problem .ui-dialog-footer { flex-wrap: wrap; }
+.own-problem-skip { margin-right: auto; }
+
 .ui-dialog-header {
   display: flex;
   flex-direction: column;

@@ -42,6 +42,9 @@ type ExcalidrawApi = OutlineCanvas & {
   updateScene: (sceneData: Record<string, unknown>) => void;
 };
 
+/** From here on the question is written smaller, so a pasted page leaves room to draw. */
+const LONG_QUESTION = 300;
+
 const storageKey = "system-design-ai.sidebarCollapsed";
 
 function initialCollapsed() {
@@ -193,8 +196,8 @@ export function EditorPage({ onGoHome, onOpenSettings, backRef }: EditorPageProp
     chatbot,
     enabled: settings.enableChatbot,
     welcome: () => {
-      const { interviewQuestion, interviewQuestionFull } = chatbotStateRef.current;
-      return designOpening(settings.interviewerName || "Hobbs", interviewQuestion, interviewQuestionFull, personality);
+      const { interviewQuestion, interviewQuestionFull, ownQuestion } = chatbotStateRef.current;
+      return designOpening(settings.interviewerName || "Hobbs", interviewQuestion, interviewQuestionFull, personality, ownQuestion);
     },
   });
 
@@ -316,7 +319,7 @@ export function EditorPage({ onGoHome, onOpenSettings, backRef }: EditorPageProp
     [settings.enableChatbot, recording.isRecording, messages],
   );
 
-  // A question picked on the Problems page: write it on the canvas and give it to the interviewer.
+  // A question picked on the Problems page or typed on the home page: write it on the canvas and give it to the interviewer.
   const pendingQuestionRef = useRef(takePendingQuestion());
   const [questionPending, setQuestionPending] = useState(Boolean(pendingQuestionRef.current));
   useEffect(() => {
@@ -330,9 +333,9 @@ export function EditorPage({ onGoHome, onOpenSettings, backRef }: EditorPageProp
       window.clearInterval(timer);
       // Give the blank canvas a moment to finish loading so it doesn't replace the text.
       window.setTimeout(async () => {
-        const textElement = await createTextElement({ text: q.full, x: 100, y: 90, fontSize: 28 });
+        const textElement = await createTextElement({ text: q.full, x: 100, y: 90, fontSize: q.full.length > LONG_QUESTION ? 18 : 28 });
         api.updateScene({ elements: [...api.getSceneElements(), textElement] });
-        chatbot.setQuestion(q.full, q.title);
+        chatbot.setQuestion(q.full, q.title, q.own);
         setQuestionPending(false);
       }, 600);
     }, 200);

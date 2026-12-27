@@ -33,6 +33,8 @@ export type CodingProblem = {
   difficulty?: "Easy" | "Medium" | "Hard";
   /** Plain text; `code` in backticks. */
   statement: string;
+  /** What the AI added to a low-level design problem you typed, so that there can be tests. Shown apart from your words. */
+  rules?: string;
   /** Tests you can see, with a note where it helps. */
   examples: (CodingTest & { note?: string })[];
   constraints: string[];

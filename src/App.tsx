@@ -13,7 +13,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { ThemesPage } from "./pages/ThemesPage";
 import { createCodingSession } from "./features/coding";
 import { createLeadershipRound } from "./features/leadership";
-import { setPendingQuestion, type SampleQuestion } from "./features/questions";
+import { setPendingQuestion, type StartQuestion } from "./features/questions";
 import type { CodingProblem, SessionKind } from "./entities/coding";
 import type { ThemeId } from "./entities/leadership";
 import type { PersonalityPick } from "./entities/personality";
@@ -38,11 +38,11 @@ export function App() {
     openInterview("leadership");
   }
 
-  async function newSession(level: TargetLevel, personality?: PersonalityPick, sample?: SampleQuestion) {
+  async function newSession(level: TargetLevel, personality?: PersonalityPick, question?: StartQuestion) {
     const stamp = new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-    // A sample question names the session after itself; the editor puts it on the canvas.
-    await window.canvasAPI.create(sample ? sample.title : `${NEW_INTERVIEW_PREFIX} · ${stamp}`, undefined, level, personality);
-    setPendingQuestion(sample ?? null);
+    // A question names the session after itself; the editor puts it on the canvas.
+    await window.canvasAPI.create(question ? question.title : `${NEW_INTERVIEW_PREFIX} · ${stamp}`, undefined, level, personality);
+    setPendingQuestion(question ?? null);
     openInterview("editor");
   }
 
