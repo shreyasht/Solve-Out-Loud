@@ -1,5 +1,5 @@
 // Temporary: how loud the Mac really is after a page used the microphone, and what brings the sound back.
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +15,7 @@ async function go(body) {
   await wd("POST", `${S}/execute/sync`, { script: `window.r = undefined; b.onclick = async () => { try { r = (await (async () => { ${body} })()) ?? "ok"; } catch (e) { r = String(e); } };`, args: [] });
   const el = await wd("POST", `${S}/element`, { using: "css selector", value: "#b" });
   await wd("POST", `${S}/element/${Object.values(el)[0]}/click`, {});
-  for (let i = 0; i < 40; i++) { const r = await wd("POST", `${S}/execute/sync`, { script: "return window.r", args: [] }); if (r) return r; await wait(100); }
+  for (let i = 0; i < 80; i++) { const r = await wd("POST", `${S}/execute/sync`, { script: "return window.r", args: [] }); if (r) return r; await wait(100); }
   return "no answer";
 }
 const load = () => wd("POST", `${S}/url`, { url: "http://127.0.0.1:5199/" });
@@ -29,18 +29,25 @@ async function level(name, body = "") {
 }
 const micOn = (ec) => go(`window.m = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: ${ec} } }); return "on";`);
 const OFF = `window.m.getTracks().forEach((t) => t.stop());`;
-await load(); await level("fresh page");
-for (const [name, ec, body] of [
-  ["echo cancelling on", true, ""],
-  ["echo cancelling off", false, ""],
-]) {
-  await load(); await level(`${name}: before`); await micOn(ec); await level(`${name}: mic on, old context`);
-  await level(`${name}: mic on, new context`, "window.c = new AudioContext();");
-  await go(OFF); await level(`${name}: mic off`); await wait(8000); await level(`${name}: mic off, 10 s later`);
-  await level(`${name}: old context closed, new one`, "await window.c.close(); window.c = new AudioContext();");
-  await level(`${name}: audioSession playback`, `navigator.audioSession.type = "playback";`);
-  await level(`${name}: audioSession auto`, `navigator.audioSession.type = "auto";`);
+const kill = (what) => { try { execSync(`pkill -9 -f ${what}`); } catch {} };
+const reset = async () => { kill("com.apple.WebKit.GPU"); await wait(1500); await load(); await level("  reset"); };
+const NEW = "window.c = new AudioContext();";
+const CAPTURE = `const x = window.x ??= new AudioContext({ sampleRate: 16000 }); await x.resume(); window.src = x.createMediaStreamSource(window.m); window.n = x.createAnalyser(); src.connect(n);`;
+async function session(ec, off, before = "") {
+  await reset(); if (before) await go(before);
+  await micOn(ec); await go(CAPTURE); await level("  mic on"); await wait(3000); await go(off);
 }
-await load(); await level("after a reload");
+await load(); await level("fresh");
+await session(true, OFF); await wait(4000); await level("A plain: 5 s after");
+await wait(25000); await level("A plain: 35 s after"); await load(); await level("A plain: then a reload");
+kill("com.apple.WebKit.GPU"); await wait(1500); await level("A plain: Safari's sound process restarted, same page", NEW);
+await session(true, `await window.m.getTracks()[0].applyConstraints({ echoCancellation: false }); await new Promise((r) => setTimeout(r, 3500)); ${OFF}`); await wait(5000); await level("B echo cancelling off for 4 s before the mic closes");
+await session(true, `await c.suspend(); await x.suspend(); ${OFF}`); await wait(5000); await level("C contexts suspended first");
+await session(true, `await c.close(); await x.close(); window.x = undefined; ${OFF}`); await wait(5000); await level("D contexts closed first, new one after", NEW);
+await session(true, `${OFF} await x.close(); window.x = undefined;`); await wait(5000); await level("E mic's context closed after");
+await session(true, OFF, `navigator.audioSession.type = "play-and-record";`); await go(`navigator.audioSession.type = "playback";`); await wait(5000); await level("F audioSession types");
+await session(false, OFF); await wait(5000); await level("G never any echo cancelling");
+await reset(); await micOn(true); await wait(3000); await go(OFF); await wait(5000); await level("H nothing played during the mic, first sound after", NEW);
+await micOn(false); await wait(4500); await go(OFF); await wait(4000); await level("I then the mic opened again without echo cancelling for 4.5 s and closed");
 await wd("DELETE", S); await wait(1500);
 drv.kill(); process.exit(0);
