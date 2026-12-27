@@ -124,8 +124,10 @@ After pulling an update, run `npm run setup` again. Options and troubleshooting 
 
 The full list is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
-> Solve Out Loud is built on **[SystemDesign.ai](https://github.com/ccd97/SystemDesign.ai)** (MIT), which
-> created the Excalidraw recorder, the question generator, the chat interviewer and the original judge.
+> Solve Out Loud is built on **[SystemDesign.ai](https://github.com/ccd97/SystemDesign.ai)**, from
+> [an earlier version](https://github.com/ccd97/SystemDesign.ai/tree/b10b36a9b36b1d9be948b9398c16cc7e3db752d0)
+> released under the MIT license. It created the Excalidraw recorder, the question generator, the chat
+> interviewer and the original judge.
 > Thank you to its author. See [LICENSE](LICENSE).
 
 ## Requirements
