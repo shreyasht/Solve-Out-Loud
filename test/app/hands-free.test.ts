@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { playSample, speakText } from "../../src/shared/lib/audio/speech";
 import { DELAYS, REPLY, openRoom } from "./hands-free-rig";
 
 let room: Awaited<ReturnType<typeof openRoom>>;
@@ -255,6 +256,22 @@ describe("the interview", () => {
     expect(room.audible).toBe(true);
     const spokenFor = room.sounds.reduce((all, s) => all + s.to - s.from, 0);
     expect(spokenFor).toBeLessThan(2000);
+  });
+
+  it("plays a voice you try in Settings while it's paused, and holds what he says after that", async () => {
+    room = await openRoom();
+    await room.pause(true);
+    playSample("Hi, I'm Hobbs. This is how I sound.");
+    expect(await room.untilHeard()).toBeDefined();
+    await room.pass(4000);
+    expect(room.audible).toBe(false);
+
+    speakText("You have ten minutes left.");
+    await room.pass(3000);
+    expect(room.audible).toBe(false);
+    await room.pause(false);
+    await room.pass(100);
+    expect(room.audible).toBe(true);
   });
 
   it("holds a reply that was on its way when it was paused", async () => {
