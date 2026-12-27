@@ -86,6 +86,12 @@ export function ProblemPanel({ problem, changed = false }: { problem: CodingProb
       ) : null}
       {changed ? <h3>The brief you started with</h3> : null}
       <Paragraphs text={problem.statement} />
+      {problem.rules ? (
+        <>
+          <h3>Rules added for the tests</h3>
+          <Paragraphs text={problem.rules} />
+        </>
+      ) : null}
       {changed ? null : examples}
       {problem.constraints.length ? (
         <>
@@ -98,7 +104,11 @@ export function ProblemPanel({ problem, changed = false }: { problem: CodingProb
         </>
       ) : null}
       {!problem.id && problem.call ? (
-        <p className="problem-note">The AI read the tests out of your question and added more, so an expected answer can be wrong. Trust the question over a test.</p>
+        <p className="problem-note">
+          {problem.rules
+            ? "The AI wrote these rules and the tests from your problem, so an expected answer can be wrong. Trust the rules over a test."
+            : "The AI read the tests out of your question and added more, so an expected answer can be wrong. Trust the question over a test."}
+        </p>
       ) : null}
       {!problem.call ? (
         <p className="problem-note">This question has no tests. Call your code from main and print what comes back.</p>

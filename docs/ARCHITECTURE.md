@@ -221,6 +221,10 @@ editor, runner and recording. It's told apart by its problem, which has a `chang
 
 - **The problems** (`src/features/coding/model/designProblems.ts`) test one front class only, so any design
   behind it can pass. Each has a change to the requirements with tests of its own, and notes for the judge.
+- **A problem you type yourself** goes to the interviewer's model once (`api/setUpDesign.ts`), which describes the front
+  class, its rules, tests, a change and the judge's notes. It writes no code. Tests that don't fit the class are dropped,
+  and if too little is left it's asked once more and then says so. Your words stay the `statement`; what it added is
+  in `rules`. Nothing on screen says that there's a change until it comes.
 - **The change** comes 45 seconds after everything passes, or around minute 28 either way, and not with less
   than ten minutes left (`changeIsDue` in `lib/sessions.ts`). From then on the new tests count.
   It's what "curveballs" in Settings switches on and off here.

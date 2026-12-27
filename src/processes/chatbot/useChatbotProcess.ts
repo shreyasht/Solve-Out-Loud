@@ -101,6 +101,7 @@ export function useChatbotProcess(options: ChatbotProcessOptions) {
           messages: draft?.messages ?? [],
           interviewQuestion: draft?.interviewQuestion ?? "",
           interviewQuestionFull: draft?.interviewQuestionFull ?? "",
+          ownQuestion: draft?.ownQuestion,
           isThinking: false,
           error: undefined,
         };
@@ -122,8 +123,9 @@ export function useChatbotProcess(options: ChatbotProcessOptions) {
       messages: chatbotState.messages,
       interviewQuestion: chatbotState.interviewQuestion,
       interviewQuestionFull: chatbotState.interviewQuestionFull,
+      ownQuestion: chatbotState.ownQuestion,
     });
-  }, [canvasId, chatbotState.messages, chatbotState.interviewQuestion, chatbotState.interviewQuestionFull]);
+  }, [canvasId, chatbotState.messages, chatbotState.interviewQuestion, chatbotState.interviewQuestionFull, chatbotState.ownQuestion]);
 
   // Stop any spoken reply when the chat goes away, or when spoken replies are turned off.
   useEffect(() => stopSpeaking, []);
@@ -233,6 +235,7 @@ export function useChatbotProcess(options: ChatbotProcessOptions) {
         round,
         controller.signal,
         personality,
+        before.ownQuestion,
       )
         .then((text) => {
           response = text;
@@ -410,8 +413,8 @@ export function useChatbotProcess(options: ChatbotProcessOptions) {
     updateChatbotState((prev) => ({ ...prev, isOpen: !prev.isOpen }));
   }, [updateChatbotState]);
 
-  const setQuestion = useCallback((full: string, short: string) => {
-    updateChatbotState((prev) => ({ ...prev, interviewQuestion: short, interviewQuestionFull: full }));
+  const setQuestion = useCallback((full: string, short: string, own?: boolean) => {
+    updateChatbotState((prev) => ({ ...prev, interviewQuestion: short, interviewQuestionFull: full, ownQuestion: own }));
   }, [updateChatbotState]);
 
   // ---- Hands-free conversation mode ----
@@ -618,6 +621,7 @@ export function useChatbotProcess(options: ChatbotProcessOptions) {
       round,
       undefined,
       personality,
+      state.ownQuestion,
     )
       .then((text) => {
         // Don't talk over an answer that started meanwhile.

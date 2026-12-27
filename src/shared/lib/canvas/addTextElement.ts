@@ -8,7 +8,10 @@ type AddTextOptions = {
   fontSize?: number;
 };
 
-function wrapText(text: string, maxCharsPerLine: number): string {
+/** Wraps each line of the text, so a list stays a list. */
+const wrapText = (text: string, maxCharsPerLine: number) => text.trim().split("\n").map((line) => wrapLine(line.trim(), maxCharsPerLine)).join("\n");
+
+function wrapLine(text: string, maxCharsPerLine: number): string {
   const words = text.split(/\s+/);
   const lines: string[] = [];
   let currentLine = "";

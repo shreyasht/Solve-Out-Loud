@@ -13,8 +13,9 @@ export function problemText(problem: Omit<CodingProblem, "hidden">): string {
   );
   return [
     problem.id ? problem.statement.replace(/`/g, "") : problem.statement,
-    // A pasted question already holds its own examples.
-    problem.id && examples.length ? `Examples:\n${examples.join("\n")}` : "",
+    problem.rules ? `Rules, as the tests check them:\n${problem.rules.replace(/`/g, "")}` : "",
+    // A pasted coding question already holds its own examples.
+    (problem.id || problem.rules) && examples.length ? `Examples:\n${examples.join("\n")}` : "",
     problem.constraints.length ? `Limits:\n${problem.constraints.map((c) => `- ${c}`).join("\n")}` : "",
   ]
     .filter(Boolean)
@@ -43,11 +44,11 @@ export async function createCodingSession(problem: CodingProblem, level?: Target
 /** What a recording keeps about the coding part. */
 export function toRecord(problem: CodingProblem, file: CodingFile, canRun: boolean, partner = false): CodingRecord {
   // Hidden tests stay out of it.
-  const { id, title, difficulty, statement, examples, constraints, call, order, followUp, change, judgeNotes } = problem;
+  const { id, title, difficulty, statement, rules, examples, constraints, call, order, followUp, change, judgeNotes } = problem;
   return {
     language: file.language,
     problem: {
-      ...{ id, title, difficulty, statement, examples, constraints, call, order, followUp },
+      ...{ id, title, difficulty, statement, ...(rules && { rules }), examples, constraints, call, order, followUp },
       ...(change && { change: { statement: change.statement, examples: change.examples }, judgeNotes }),
     },
     startCode: starterCode(problem),

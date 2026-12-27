@@ -6,6 +6,8 @@ export type ChatbotState = {
   isOpen: boolean;
   interviewQuestion: string;
   interviewQuestionFull: string;
+  /** System design: they typed the problem themselves, so Hobbs builds on it. */
+  ownQuestion?: boolean;
   messages: ChatbotMessage[];
   isThinking: boolean;
   isListening: boolean;

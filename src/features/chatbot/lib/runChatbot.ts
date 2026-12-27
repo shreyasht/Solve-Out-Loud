@@ -32,6 +32,8 @@ export async function askChatbot(
   round?: Round,
   signal?: AbortSignal,
   personality?: Personality,
+  /** They typed the system design problem themselves. */
+  ownQuestion?: boolean,
 ): Promise<string> {
   const lowLevel = round?.kind === "low-level-design";
   const systemPrompt =
@@ -39,7 +41,7 @@ export async function askChatbot(
       ? buildLeadershipSystemPrompt(round.questions, level, interviewerName)
       : round
         ? (lowLevel ? buildLowLevelSystemPrompt : buildCodingSystemPrompt)(interviewQuestion, targetLevelLabels[level], interviewerName, level, round.partner)
-        : buildChatbotSystemPrompt(interviewQuestion, level, interviewerName);
+        : buildChatbotSystemPrompt(interviewQuestion, level, interviewerName, ownQuestion);
   const now = round?.kind === "leadership" ? leadershipNow(round.questions, timing) : (lowLevel ? lowLevelNow : round ? codingNow : designNow)(timing, canvas);
   const messages = buildChatbotMessages(systemPrompt + mannerSection(personality), history, question, now);
   return chatCompletion("interviewer", messages, {

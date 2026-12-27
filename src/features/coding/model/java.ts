@@ -67,5 +67,9 @@ ${starterFor(call)}`;
   return `import java.util.*;\n\n${notes.join("")}${starterFor(call)}`;
 }
 
-/** Names a parsed question may use for its method. */
-export const isJavaName = (name: string) => /^[a-zA-Z_]\w{0,40}$/.test(name);
+const KEYWORDS = new Set(
+  "abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null _".split(" "),
+);
+
+/** Names a parsed question may use for its class, methods and parameters. */
+export const isJavaName = (name: string) => /^[a-zA-Z_]\w{0,40}$/.test(name) && !KEYWORDS.has(name);

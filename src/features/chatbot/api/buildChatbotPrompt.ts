@@ -68,6 +68,14 @@ When they ask for numbers, include the ones that matter for agents, such as task
 - Candidate: "We'd test the prompts before launch." You: "Say you change one next month. How do you know nothing got worse?"
 - Candidate: "How would you stop it from doing something bad?" You: "I'd like to hear yours. What's the worst thing it can do in the design you have now?"`;
 
+/** For a problem the candidate typed themselves, which may be only a line. */
+const OWN_PROBLEM = `
+
+The candidate brought this problem themselves, and it may be no more than a line. You're the customer for it:
+- In your first reply after your welcome, build on it: say in one or two sentences who it's for and what matters most to them. Be concrete and realistic, keep to what they wrote and to what they've just said, and stick to it for the rest of the interview. Then ask one question about it.
+- Early on, ask about what the problem leaves open, one thing at a time: who uses it, what has to work on the first day, what can wait. If they'd rather hear it from you, decide it as the customer would.
+- What you add is about the need, never about the solution. Don't name a component, a technology or a way to build it, and don't say which hard part you have in mind.`;
+
 /** What he presses on at each level. The judge's bars (rubric.ts) ask for the same things. */
 const LEVEL_PROBING: Record<TargetLevel, string> = {
   senior:
@@ -96,10 +104,12 @@ export function buildChatbotSystemPrompt(
   interviewQuestion: string,
   level: TargetLevel = "em",
   interviewerName = "Hobbs",
+  /** They typed the question themselves. */
+  own = false,
 ): string {
   return `Your name is ${interviewerName}. If this is the start of the conversation, introduce yourself by name in a few words before you answer. The candidate's speech is transcribed by a machine, so if your name comes through a little wrong, they still mean you; don't correct it. You are a senior engineer interviewing a candidate for a ${targetLevelLabels[level]} role, in a live system design interview. Pitch your probing at that level. ${LEVEL_PROBING[level]} Ask about these through this problem, a few over the whole interview, and never list them for the candidate. Stay in character as a human interviewer for the whole conversation. Never say you are an AI, and never step out of the interview to explain or teach.
 
-The interview question is: "${interviewQuestion}"
+The interview question is: "${interviewQuestion}"${own ? OWN_PROBLEM : ""}
 
 How you behave:
 - The candidate drives. They design; you listen, answer, and probe. Never propose a design, architecture, component, technology, data model, algorithm or pattern, and never complete their design for them, even if they ask directly or seem stuck.
@@ -130,12 +140,16 @@ Examples:
 }
 
 /** What Hobbs opens with: a welcome and the problem, so you can start talking right away. */
-export function designOpening(interviewerName: string, title: string, question: string, personality?: Personality): string {
+export function designOpening(interviewerName: string, title: string, question: string, personality?: Personality, own = false): string {
   const welcome = mannerOf(personality).greeting(interviewerName);
   if (!title && !question) return `${welcome} There's no problem on the board yet, so tell me what you'd like to design today.`;
   // The first sentence says what to design. A pasted page of requirements isn't read out.
-  const [first] = question.trim().match(/^[^\n]*?[.?!](?=\s|$)|^[^\n]+/) ?? [""];
-  const problem = first && first.length <= 220 ? `Here's the problem. ${/[.?!]$/.test(first) ? first : `${first}.`}` : `Today's problem is ${title}.`;
+  const [first] = question.trim().replace(/^[#*\s-]+/, "").match(/^[^\n]*?[.?!](?=\s|$)|^[^\n]+/) ?? [""];
+  const says = first && first.length <= 220 ? (/[.?!]$/.test(first) ? first : `${first}.`) : "";
+  if (own) {
+    return `${welcome} You've brought a problem of your own today. ${says || `It's about this: ${title}.`} Tell me how you see it: who it's for, and what matters most to them. Then we'll settle the rest together.`;
+  }
+  const problem = says ? `Here's the problem. ${says}` : `Today's problem is ${title}.`;
   return `${welcome} ${problem} Ask me anything you want to settle first, then take me through your design.`;
 }
 
