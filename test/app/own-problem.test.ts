@@ -102,6 +102,7 @@ describe("a low-level design problem of your own", () => {
   it("asks once more when the reply can't be used, then says so", async () => {
     answers("Sure!", `Here you go: ${JSON.stringify(reply)}`);
     expect((await setUpDesign(line)).title).toBe("Parcel Lockers");
+    vi.restoreAllMocks();
     const asked = answers("Sure!", "{}");
     await expect(setUpDesign(line)).rejects.toThrow("couldn't make an interview out of that");
     expect(asked).toHaveBeenCalledTimes(2);
