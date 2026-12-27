@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
       - run: |
           (brew install --quiet blackhole-2ch switchaudio-osx ffmpeg > brew.log 2>&1; tail -5 brew.log) &
-          npm ci & (python3 -m venv .venv-whisper && .venv-whisper/bin/pip install -q -r server/requirements.txt && .venv-whisper/bin/python server/tts.py --check) & wait
+          npm ci & (python3 -m venv .venv-whisper && .venv-whisper/bin/pip install -q -r server/requirements.txt && KOKORO_MODEL=int8 .venv-whisper/bin/python server/tts.py --check) & wait
           npx vite build > /dev/null
           sudo killall coreaudiod || true
           sleep 2
@@ -36,8 +36,8 @@ jobs:
           SwitchAudioSource -t output -s "BlackHole 2ch" || true
           [ ${{ matrix.browser }} = safari ] && sudo safaridriver --enable || true
       - run: |
-          TTS_PYTHON=$PWD/.venv-whisper/bin/python WHISPER_PYTHON=$PWD/.venv-whisper/bin/python CLAUDE_BIN=$PWD/test/fixtures/fake-claude.mjs node server/local-ai-server.mjs > app.log 2>&1 &
-          (ffmpeg -loglevel error -f avfoundation -i ':BlackHole 2ch' -t 240 -af 'astats=metadata=1:reset=24,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=out.txt' -f null - 2> ff.log &)
+          KOKORO_MODEL=int8 TTS_PYTHON=$PWD/.venv-whisper/bin/python WHISPER_PYTHON=$PWD/.venv-whisper/bin/python CLAUDE_BIN=$PWD/test/fixtures/fake-claude.mjs node server/local-ai-server.mjs > app.log 2>&1 &
+          (ffmpeg -loglevel error -f avfoundation -i ':BlackHole 2ch' -t 400 -af 'astats=metadata=1:reset=24,ametadata=print:key=lavfi.astats.Overall.Peak_level:file=out.txt:direct=1' -f null - 2> ff.log &)
           sleep 8
           node test/voice-temp.mjs ${{ matrix.browser }}
       - if: always()

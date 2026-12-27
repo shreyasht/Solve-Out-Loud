@@ -56,18 +56,22 @@ addEventListener("click", (e) => { if (e.target.closest("button")?.textContent =
 const pick = (voice) => js(`const el = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === arguments[0]));
   if (!el) return "no " + arguments[0];
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, arguments[0]); el.dispatchEvent(new Event("change", { bubbles: true })); return el.value;`, voice);
-const play = () => click(`//div[@class="settings-page"]//button[text()="Play"]`);
-async function heard(name, seconds = 12) {
+const button = (name) => click(`//div[@class="settings-page"]//button[text()="${name}"]`);
+let from = 0;
+const play = async () => { await button("Stop"); await wait(700); from = lines().length; await button("Play"); };
+const db = (l) => Number(l.split("=")[1]);
+async function heard(name, seconds = 20) {
   let r;
-  const from = lines().length;
   const end = Date.now() + seconds * 1000;
   do {
-    await wait(300);
-    r = await js(`const v = window.__v; return { ms: v.first ? Math.round(v.first - v.at) : null, peak: +v.peak.toFixed(3), tts: v.tts.slice(-5), browserVoice: v.speech, ctx: v.ctxs.map((c) => c.state + "@" + c.currentTime.toFixed(1)) }`);
+    await wait(200);
+    r = await js(`const v = window.__v; return { ms: v.first ? Math.round(v.first - v.at) : null, browserVoice: v.speech, ctx: v.ctxs.map((c) => c.state + "@" + c.currentTime.toFixed(1) + "/" + c.sampleRate) }`);
   } while (r.ms === null && Date.now() < end);
-  await wait(900);
-  const peak = await js("return +window.__v.peak.toFixed(3)");
-  console.log(`${r.ms === null ? "SILENT" : "heard "} ${name} ${JSON.stringify({ ...r, peak, macOutputDb: lines().slice(from).map((l) => Number(l.split('=')[1])).filter(Number.isFinite).reduce((a, b) => Math.max(a, b), -200), n: lines().length - from })}`);
+  await wait(3000);
+  r.pagePeak = await js("return +window.__v.peak.toFixed(3)");
+  const out = lines().slice(from).map(db);
+  const loud = out.filter((d) => d > -40);
+  console.log(`${r.ms === null ? "SILENT" : "page ok"} | Mac ${loud.length > 100 ? "HEARD " : "SILENT"} ${name} ${JSON.stringify({ ...r, macPeakDb: Math.max(...out.filter(Number.isFinite), -200), loud: loud.length, of: out.length })}`);
 }
 const toVoice = async () => { await click(`//button[@aria-label="Settings"]`); await click(`//nav[@aria-label="Settings"]//button[contains(., "Voice")]`);
   for (let i = 0; i < 60 && String(await pick("hf_alpha")).startsWith("no"); i++) await wait(500); };
@@ -77,11 +81,15 @@ try {
   await wait(1500);
   await js(PATCH);
   await toVoice();
-  for (const v of ["hf_alpha", "hf_beta", "hm_omega", "hm_psi", "bm_george"]) { await pick(v); await play(); await heard(v); }
-  for (const v of ["hf_alpha", "hf_beta", "hm_omega", "hf_alpha"]) { await pick(v); await play(); await wait(150); }
-  await heard("4 quick presses");
+  for (const v of ["hf_alpha", "bm_george"]) { await pick(v); await play(); await heard(v); }
   try { execSync("pkill -f 'tts.py --serve'"); } catch {} await wait(500);
   await play(); await heard("voice engine was stopped", 25);
+  const mic = (on) => wd("POST", `${S}/execute/async`, { script: `const done = arguments[arguments.length - 1];
+    ${on} ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } }).then((x) => { window.__m = x; done("mic on " + x.getTracks()[0].label); }, (e) => done(e.message)) : (window.__m?.getTracks().forEach((t) => t.stop()), done("mic off"));`, args: [] });
+  console.log(await mic(true)); await wait(1500);
+  await play(); await heard("mic on");
+  console.log(await mic(false)); await play(); await heard("just after the mic");
+  await play(); await heard("a bit later");
   await back();
   // A leadership round
   await click(`//button[@data-kind="leadership"]`);
@@ -91,12 +99,12 @@ try {
   await click(`//button[contains(., "Start interview")]`);
   await wait(6000);
   console.log("in the interview", JSON.stringify(await js(`return { peak: window.__v.peak, ctx: window.__v.ctxs.map((c) => c.state), error: document.body.innerText.match(/.*microphone.*/i)?.[0] }`)));
-  await toVoice(); await play(); await heard("over a running interview"); await back();
+  await toVoice(); await play(); await heard("over a running interview", 30); await back();
   await click(`//button[@aria-label="Pause recording"]`); await wait(500);
   await toVoice(); await play(); await heard("over a paused interview"); await back();
   await click(`//button[@aria-label="Resume recording"]`); await wait(500);
   await click(`//button[@aria-label="Stop recording"]`); await wait(3000);
-  await toVoice(); await play(); await heard("after the interview, mic closed");
+  await toVoice(); await play(); await heard("after the interview, mic closed"); await play(); await heard("after the interview, again");
 } catch (e) { console.log("STOPPED", e.message, await js("return document.body.innerText.slice(0, 600)").catch(() => "")); process.exitCode = 1; }
 await wd("DELETE", S).catch(() => {});
 drv.kill();
