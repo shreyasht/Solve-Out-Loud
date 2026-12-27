@@ -16,8 +16,7 @@
 
 ---
 
-<!-- Demo: replace docs/media/demo.gif with a short screen recording (see docs/RECORDING_A_DEMO.md). -->
-<p align="center"><em>A short demo GIF goes here: see <a href="docs/RECORDING_A_DEMO.md">how to record one</a>.</em></p>
+<p align="center"><img src="docs/media/demo.gif" width="860" alt="Solve Out Loud: talking a payments system design through with Hobbs, then the scorecard" /></p>
 
 Solve Out Loud is a mock interviewer that runs in your browser, on your own computer. You draw a design,
 write code or tell your own stories while talking it through with **Hobbs**, an AI interviewer who listens, asks follow-ups and
