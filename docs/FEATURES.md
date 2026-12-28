@@ -9,7 +9,7 @@ and build them, and a **leadership round**, where you tell Hobbs about things th
 for (Senior, Lead / Staff, Senior Staff, Engineering Manager, Senior EM or Director), gives a hire verdict, and tells you what
 went well, what went wrong and how to improve.
 
-The AI is **[Claude Code](https://code.claude.com)**, signed in with your own Claude plan, or **[Codex](https://learn.chatgpt.com/docs/codex/cli)**, signed in with your own ChatGPT plan.
+The AI is **[Claude Code](https://code.claude.com)**, signed in with your own Claude plan, **[Codex](https://learn.chatgpt.com/docs/codex/cli)**, signed in with your own ChatGPT plan, or Gemini through Google's **[Antigravity CLI](https://antigravity.google/docs/getting-started)**, signed in with your own Google account.
 **Whisper** turns your speech into text and **Kokoro** gives Hobbs a natural voice, both on your computer.
 
 - **A realistic interviewer.** Hobbs stays in character, never hands you the design, asks follow-ups,
@@ -94,7 +94,7 @@ The AI is **[Claude Code](https://code.claude.com)**, signed in with your own Cl
   agent and a platform for running agents. Pick the "AI Agents" domain to have a new one written. Hobbs asks
   what matters for agents, such as what the agent may do, what ends a run, how you'd know it works and what
   happens when a page it reads tries to steer it. The judge adds two areas for that and scores the others as usual.
-- **Your choice of AI.** Claude Code by default, or Codex, with separate models for the interviewer and the judge.
+- **Your choice of AI.** Claude Code by default, or Codex or Gemini, with separate models for the interviewer and the judge.
 - **A home page with only the problems.** Your scores and past interviews are a click away, on pages of their own.
 - **Scores.** Your overall score over time, and each area's scores with the weakest first.
 - **Past interviews.** Every interview, named after its question, with status, score and verdict. Click a finished

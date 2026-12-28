@@ -71,7 +71,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: Solve Out Loud copy/package-lock.json
-      - name: Put stand-ins for Claude Code and Codex on the PATH
+      - name: Put stand-ins for Claude Code, Codex and Gemini on the PATH
         run: Add-Content $env:GITHUB_PATH "$PWD\test\fixtures"
       # The voice models are about 500 MB, so only a run started by hand downloads and uses them.
       # With the script rules a new Windows PC has, where plain `npm` is refused and `npm.cmd` isn't.
@@ -82,10 +82,12 @@ jobs:
       - name: Check the setup (npm run local:check)
         if: github.event_name == 'workflow_dispatch'
         run: npm run local:check
-      - name: Switch to Codex and back (npm run setup:codex, with a stand-in for it)
+      - name: Switch to Codex, Gemini and back (npm run setup:codex, with stand-ins for them)
         run: |
           npm run setup:codex -- --skip-models
           node -e "require('assert').equal(require('./solve-out-loud.config.json').ai.backend, 'codex')"
+          npm run setup:gemini -- --skip-models
+          node -e "require('assert').equal(require('./solve-out-loud.config.json').ai.backend, 'gemini')"
           npm run setup:claude -- --skip-models
       - name: Start the app and use it (npm run local)
         run: node test/smoke.mjs ${{ github.event_name == 'workflow_dispatch' && '--voices' || '' }}

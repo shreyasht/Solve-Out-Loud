@@ -1,16 +1,16 @@
-# Local setup: Solve Out Loud with Claude Code or Codex, Whisper and Kokoro (no API keys)
+# Local setup: Solve Out Loud with Claude Code, Codex or Gemini, Whisper and Kokoro (no API keys)
 
-This file is written for Claude Code or Codex (and for you) to follow on your own computer.
+This file is written for Claude Code, Codex or Antigravity (and for you) to follow on your own computer.
 It sets up Solve Out Loud to run **locally in your browser**, with:
 
-- **Claude Code** (signed in with your own Claude plan) or **Codex** (signed in with your own ChatGPT
-  plan) as the AI for the interviewer chat, question generator and judge, and
+- **Claude Code** (signed in with your own Claude plan), **Codex** (signed in with your own ChatGPT
+  plan) or **Gemini** (Google's Antigravity CLI, signed in with your own Google account) as the AI for the interviewer chat, question generator and judge, and
 - **Whisper** (open source, runs on your computer) for voice transcription, and
 - **Kokoro** (open source, runs on your computer) for a natural interviewer voice.
 
 No API keys are needed. Everything runs on `127.0.0.1`.
 
-> **Claude Code or Codex: how to use this file.** Work through "Setup" in order, run each check, and fix
+> **Claude Code, Codex or Antigravity: how to use this file.** Work through "Setup" in order, run each check, and fix
 > problems before moving on. Don't change the rules in "Terms rule" below. When everything
 > passes, tell the user to start the app with `npm run local` in their own terminal, and the address
 > (or start it yourself if they asked you to). Ask before installing anything from step 1.
@@ -19,6 +19,9 @@ No API keys are needed. Everything runs on `127.0.0.1`.
 >
 > **Codex:** set it up for Codex, so run `npm run setup:codex` where this file says `npm run setup`. The setup
 > and `npm run local:check` need the internet and Codex's own sign-in, so ask to run them outside your sandbox.
+>
+> **Antigravity:** set it up for Gemini, so run `npm run setup:gemini` where this file says `npm run setup`. The same
+> goes for your sandbox.
 
 ---
 
@@ -34,11 +37,11 @@ Then open **http://127.0.0.1:5180** in Chrome, Edge or Firefox and allow the mic
 
 ## Terms rule (read first)
 
-- The app must only **start the unmodified `claude` or `codex` program** (`claude -p`, `codex app-server`)
-  and read its answer.
-- Never read, copy, export or reuse the login, OAuth token, session token or keychain entries of Claude Code
-  or Codex, and never put them in this app, a config file or an environment variable.
-- This setup is for **your own personal use** on your own computer, with **your own Claude or ChatGPT plan**.
+- The app must only **start the unmodified `claude`, `codex` or `agy` program** (`claude -p`, `codex app-server`,
+  `agy acp`) and read its answer.
+- Never read, copy, export or reuse the login, OAuth token, session token or keychain entries of Claude Code,
+  Codex or Antigravity, and never put them in this app, a config file or an environment variable.
+- This setup is for **your own personal use** on your own computer, with **your own Claude, ChatGPT or Google plan**.
   Don't host it for other people or expose the server to a network.
 
 Why: Anthropic allows signing in to the unmodified Claude Code program with your own Claude plan,
@@ -48,6 +51,11 @@ https://code.claude.com/docs/en/legal-and-compliance (section "Authentication an
 For Codex, OpenAI's docs say that local and open-source apps built on `codex app-server` can keep using its
 sign-in, though it recommends its newer "Sign in with ChatGPT" for apps, and that commercial or hosted
 services never may: https://learn.chatgpt.com/docs/app-server (section "Auth endpoints").
+For Gemini, Google's terms allow putting another app's screen on the unmodified Antigravity program through the Agent
+Client Protocol, which is what `agy acp` is for. They don't allow using its login outside that program, using it as a
+plain pipe to the model for another agent, or sharing one account between people: https://antigravity.google/terms
+(section 6) and https://antigravity.google/docs/faq. Google hasn't said anything about this app; that's our reading. So keep the interview an Antigravity conversation, as
+`server/antigravity.mjs` does.
 
 ---
 
@@ -55,8 +63,9 @@ services never may: https://learn.chatgpt.com/docs/app-server (section "Auth end
 
 | Path | What it does |
 |---|---|
-| `server/local-ai-server.mjs` | Local server (Node built-ins only). Serves the built app from `dist/`, and handles `/api/chat` (asks Claude Code or Codex), `/api/transcribe` (runs Whisper) and `/api/health`. Listens on `127.0.0.1:5180` only. |
+| `server/local-ai-server.mjs` | Local server (Node built-ins only). Serves the built app from `dist/`, and handles `/api/chat` (asks Claude Code, Codex or Gemini), `/api/transcribe` (runs Whisper) and `/api/health`. Listens on `127.0.0.1:5180` only. |
 | `server/codex.mjs` | Talks to Codex (`codex app-server`), if that's your AI tool. |
+| `server/antigravity.mjs` | Talks to Gemini through Antigravity (`agy acp`), if that's your AI tool. |
 | `server/transcribe.py` | Transcribes one audio file with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and prints JSON segments. |
 | `src/shared/lib/ai/localMode.ts` | The browser-side calls to `/api/chat` and `/api/transcribe`. |
 | `src/shared/lib/storage/browserStorage.ts` | Stores canvases, recordings, audio, judge reports and settings in the browser (IndexedDB). |
@@ -68,7 +77,7 @@ How the page talks to it:
   `POST /api/transcribe` (body = raw audio, `Content-Type` = the blob's type) and gets back
   `{ segments: [{ startMs, endMs, text }] }`. Used for session transcripts and chatbot voice input.
 - Chatbot voice input records first and transcribes when you stop (no live streaming).
-- Settings → AI picks the models; left empty, the interviewer uses Sonnet and the judge uses Opus (with Codex: Sol and Astra).
+- Settings → AI picks the models; left empty, the interviewer uses Sonnet and the judge uses Opus (with Codex: Sol and Astra; with Gemini: Helium and Neon).
 
 How the server calls Claude Code (in an empty temp folder, all tools off, prompt on stdin):
 
@@ -81,6 +90,10 @@ It returns the JSON's `result` text. A multi-turn chat is sent as one transcript
 
 With Codex, the server starts `codex app-server` once and keeps it running, in an empty temp folder. Each
 interview is a thread that isn't saved in your Codex history and has no tools, files or personal settings.
+
+With Gemini, it does the same with `agy acp --agent solve-out-loud`. That agent is a file the server writes into the
+temp folder: it has no tools, and the server says no to anything it asks to do. What Antigravity documents no way to
+switch off: it may still read your personal `GEMINI.md`, and interviews are kept among your Antigravity conversations.
 
 ---
 
@@ -95,6 +108,7 @@ interview is a thread that isn't saved in your Codex history and has no tools, f
 | Git | `git --version` | https://git-scm.com |
 | Claude Code, or | `claude --version` | https://code.claude.com/docs/en/setup |
 | Codex 0.179 or newer | `codex --version` | https://learn.chatgpt.com/docs/codex/cli (update with `codex update`) |
+| Antigravity CLI 1.5 or newer, for Gemini | `agy --version` | https://antigravity.google/docs/getting-started (update with `agy update`) |
 | Java JDK 11 or newer (optional) | `javac -version` | Only to run your code in coding and low-level design interviews. Mac: `brew install openjdk` (nothing to link, the app finds it). Others: https://adoptium.net |
 
 ### 2. Get the code
@@ -104,11 +118,11 @@ git clone https://github.com/shreyasht/Solve-Out-Loud.git solve-out-loud
 cd solve-out-loud
 ```
 
-### 3. Sign in to Claude Code or Codex with your own plan
+### 3. Sign in to Claude Code, Codex or Antigravity with your own plan
 
-If Claude Code or Codex is doing this setup for you, you're already signed in: go to step 4.
+If Claude Code, Codex or Antigravity is doing this setup for you, you're already signed in: go to step 4.
 
-For Codex, run `codex`, choose **Sign in with ChatGPT**, then type `/exit`. For Claude Code:
+For Codex, run `codex`, choose **Sign in with ChatGPT**, then type `/exit`. For Gemini, run `agy login`. For Claude Code:
 
 ```bash
 claude
@@ -129,6 +143,7 @@ that key (and bill it) instead of your plan: unset it if you want plan usage.
 ```bash
 npm run setup          # with Claude Code
 npm run setup:codex    # with Codex
+npm run setup:gemini   # with Gemini
 ```
 
 This installs the app's packages, Whisper and Kokoro, downloads both voice models (about 500 MB), checks
@@ -181,10 +196,11 @@ Optional settings:
 | `WHISPER_MODEL` | `base` | `tiny`, `base`, `small`, `medium`, `large-v3` (bigger = more accurate, slower). `base.en`/`small.en` for English only. |
 | `WHISPER_LANGUAGE` | detect | e.g. `en` |
 | `WHISPER_DEVICE` | `auto` | `cpu` or `cuda` (NVIDIA GPU) |
-| `SOLVE_OUT_LOUD_BACKEND` | `claude` | `claude` or `codex` (overrides `"ai"."backend"` in `solve-out-loud.config.json`; see README "Choose your AI tool and models") |
+| `SOLVE_OUT_LOUD_BACKEND` | `claude` | `claude`, `codex` or `gemini` (overrides `"ai"."backend"` in `solve-out-loud.config.json`; see README "Choose your AI tool and models") |
 | `CLAUDE_MODEL` | `sonnet` interviewer, `opus` judge | One Claude model for both; Settings → AI is the easier place to choose |
 | `CLAUDE_BIN` | `claude` | Full path to the `claude` program if it isn't on your PATH |
 | `CODEX_BIN` | `codex` | Full path to the `codex` program if it isn't on your PATH |
+| `AGY_BIN` | `agy` | Full path to the `agy` program if it isn't on your PATH |
 | `PORT` | `5180` | Port for the local server |
 | `PHONE_PORT` | `PORT` + 1 | Port for scorecards on your phone, when that's switched on |
 | `SOLVE_OUT_LOUD_JAVA_HOME` | found by itself | Folder of the JDK that runs your code in coding interviews |
@@ -230,7 +246,7 @@ npm run local:check
 ```
 
 Expected: `"ai"`, `"whisper"`, `"voice"`, `"backup"` and `"feedbackRepo"` all `"ok": true`, and
-`Claude Code and Whisper are ready. Kokoro voice is ready.` (or `Codex and Whisper ...`). `"codeRunning"` says which Java was found; if
+`Claude Code and Whisper are ready. Kokoro voice is ready.` (or `Codex and Whisper ...`, `Gemini and Whisper ...`). `"codeRunning"` says which Java was found; if
 none was, coding interviews still work without running tests. The first run downloads the Kokoro model
 (about 355 MB), so it can take a few minutes.
 
@@ -268,12 +284,14 @@ open http://127.0.0.1:5173 (Vite forwards `/api` to the server).
 
 ## Troubleshooting
 
-- **`Could not start "claude"`** or **`"codex"`**: it isn't on PATH. Set `CLAUDE_BIN` or `CODEX_BIN` to its
+- **`Could not start "claude"`**, **`"codex"`** or **`"agy"`**: it isn't on PATH. Set `CLAUDE_BIN`, `CODEX_BIN` or `AGY_BIN` to its
   full path (`which claude` / `where claude`).
 - **Claude Code reported an error / not logged in**: run `claude` and sign in again.
   If it mentions usage limits, you've reached your plan's limit; wait for it to reset.
 - **Codex isn't signed in, or is too old**: run `codex` and sign in, or `codex update`, then start the app again.
-- **`no longer supports Pi` (or custom commands)**: run `npm run setup:claude` or `npm run setup:codex`.
+- **Antigravity isn't signed in, or stops at the start**: run `agy login`, or `agy update`, then start the app again. Its own log
+  is in `~/.gemini/antigravity-cli/log/`.
+- **`no longer supports Pi` (or custom commands)**: run `npm run setup:claude`, `npm run setup:codex` or `npm run setup:gemini`.
 - **`faster-whisper is not installed`** or no Kokoro voice: make sure the packages are installed in `.venv-whisper` in the repo folder (step 4), or set `WHISPER_PYTHON` to the Python that has them.
 - **Transcription is slow**: use `WHISPER_MODEL=tiny` or `base.en`, or a GPU with `WHISPER_DEVICE=cuda`.
 - **Microphone blocked**: use `http://127.0.0.1:5180` or `http://localhost:5180` exactly (browsers

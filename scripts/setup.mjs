@@ -7,12 +7,13 @@
 // cache, so no admin rights are needed. Each problem comes with a plain fix.
 //
 // Options: --skip-models (don't download models), --yes (no questions; same as now),
-// --codex or --claude (use that AI tool from now on: `npm run setup:codex`, `npm run setup:claude`).
+// --codex, --gemini or --claude (use that AI tool from now on: `npm run setup:codex`, `npm run setup:gemini`, `npm run setup:claude`).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { antigravityStatus } from "../server/antigravity.mjs";
 import { resolveBackend } from "../server/ai-backends.mjs";
 import { findJava } from "../server/code-runner.mjs";
 import { CONFIG_FILE, CONFIG_NAME } from "../server/config-file.mjs";
@@ -198,21 +199,24 @@ const found = (command) => run(command, ["--version"]).ok;
 const config = readConfig();
 if (config) {
   // Asked for by name, or the only one here on a computer where nothing was chosen yet.
-  let choice = ["codex", "claude"].find((name) => process.argv.includes(`--${name}`));
+  let choice = ["codex", "gemini", "claude"].find((name) => process.argv.includes(`--${name}`));
   const chosen = process.env.SOLVE_OUT_LOUD_BACKEND || process.env.DESIGN_BAR_BACKEND || config.ai?.backend;
-  if (!choice && !chosen && !found(claude) && found(process.env.CODEX_BIN || "codex")) choice = "codex";
+  if (!choice && !chosen && !found(claude)) {
+    if (found(process.env.CODEX_BIN || "codex")) choice = "codex";
+    else if (found(process.env.AGY_BIN || "agy")) choice = "gemini";
+  }
   if (choice && choice !== config.ai?.backend) {
     // Model names chosen for a tool that's no longer supported mean nothing to this one.
     config.ai = ["pi", "custom"].includes(config.ai?.backend) ? { backend: choice } : { ...config.ai, backend: choice };
     writeFileSync(CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`);
-    console.log(`Solve Out Loud now uses ${choice === "codex" ? "Codex" : "Claude Code"} (saved in ${CONFIG_NAME}).`);
+    console.log(`Solve Out Loud now uses ${{ codex: "Codex", gemini: "Gemini", claude: "Claude Code" }[choice]} (saved in ${CONFIG_NAME}).`);
   }
 }
 let backend;
 try {
   backend = resolveBackend(config ?? {}, process.env);
 } catch (err) {
-  fail("AI tool", err.message, `Run "npm run setup:claude" or "npm run setup:codex", or fix ${CONFIG_NAME} yourself (see README).`);
+  fail("AI tool", err.message, `Run "npm run setup:claude", "npm run setup:codex" or "npm run setup:gemini", or fix ${CONFIG_NAME} yourself (see README).`);
 }
 if (backend?.name === "codex") {
   const { ok, detail } = await codexStatus(backend.defaults);
@@ -223,6 +227,15 @@ if (backend?.name === "codex") {
       detail,
       "Install or update Codex (https://learn.chatgpt.com/docs/codex/cli), run `codex` once to sign in, then run `npm run setup` again. If it's installed somewhere unusual, set CODEX_BIN to its full path.",
     );
+} else if (backend?.name === "gemini") {
+  const { ok, detail } = await antigravityStatus(backend.defaults);
+  if (ok) pass("Gemini", detail);
+  else
+    fail(
+      "Gemini",
+      detail,
+      "Install or update Google's Antigravity CLI (https://antigravity.google/docs/getting-started), run `agy login` to sign in, then run `npm run setup:gemini` again. The old Gemini CLI doesn't work here. If it's installed somewhere unusual, set AGY_BIN to its full path.",
+    );
 } else if (backend) {
   const r = run(claude, ["--version"]);
   if (r.ok) {
@@ -232,7 +245,7 @@ if (backend?.name === "codex") {
     fail(
       "Claude Code",
       "the `claude` command wasn't found",
-      "Install Claude Code (https://code.claude.com), run `claude` once to sign in, then run `npm run setup` again. If it's installed somewhere unusual, set CLAUDE_BIN to its full path. Using Codex instead? Run `npm run setup:codex`.",
+      "Install Claude Code (https://code.claude.com), run `claude` once to sign in, then run `npm run setup` again. If it's installed somewhere unusual, set CLAUDE_BIN to its full path. Using Codex or Gemini instead? Run `npm run setup:codex` or `npm run setup:gemini`.",
     );
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "solve-out-loud",
   "version": "1.0.0",
-  "description": "System design interview practice: Excalidraw canvas, a voice interviewer and a level-calibrated judge, running locally with Claude Code or Codex.",
+  "description": "System design interview practice: Excalidraw canvas, a voice interviewer and a level-calibrated judge, running locally with Claude Code, Codex or Gemini.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "local:check": "node server/local-ai-server.mjs --check",
     "setup": "node scripts/setup.mjs",
     "setup:codex": "node scripts/setup.mjs --codex",
+    "setup:gemini": "node scripts/setup.mjs --gemini",
     "setup:claude": "node scripts/setup.mjs --claude",
     "test": "vitest run",
     "coverage": "vitest run --coverage",

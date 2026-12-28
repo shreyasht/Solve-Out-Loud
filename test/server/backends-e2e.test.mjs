@@ -1,4 +1,4 @@
-// The bridge with Codex (a stand-in), and Claude Code's fallback.
+// The bridge with Codex and Gemini (stand-ins), and Claude Code's fallback.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -24,6 +24,7 @@ async function withServer(config, env, fn) {
       SOLVE_OUT_LOUD_CONFIG: configFile,
       CLAUDE_BIN: path.join(FIXTURES, "fake-claude.mjs"),
       CODEX_BIN: path.join(FIXTURES, "fake-codex.mjs"),
+      AGY_BIN: path.join(FIXTURES, "fake-agy.mjs"),
       WHISPER_PYTHON: path.join(FIXTURES, "fake-python.mjs"),
       TTS_PYTHON: path.join(FIXTURES, "fake-python.mjs"),
       PATH: `${FIXTURES}${path.delimiter}${process.env.PATH}`,
@@ -62,6 +63,18 @@ describe("Codex backend", () => {
       const picture = { mediaType: "image/png", data: "iVBORw0KGgo=" };
       expect((await chat({ role: "judge", messages, picture })).content).toBe("Reply 1 from gpt-6.3-astra (medium). Saw data:image/png.");
       await vi.waitFor(() => expect(log()).toContain("[tokens] since the app started: 2 requests, 200 read (80% reused), 10 written"));
+    });
+  });
+});
+
+describe("Gemini backend", () => {
+  it("answers as Hobbs, as the judge, who gets the picture, and as the partner, on the smallest model", async () => {
+    await withServer({ ai: { backend: "gemini", interviewerModel: "sonnet" } }, {}, async (chat, log) => {
+      await vi.waitFor(() => expect(log()).toContain("AI: Gemini (interviewer: helium, judge: neon, AI partner: hydrogen)"));
+      expect((await chat({ messages })).content).toBe("Reply 1 from gemini-helium (low).");
+      const picture = { mediaType: "image/png", data: "iVBORw0KGgo=" };
+      expect((await chat({ role: "judge", messages, picture })).content).toBe("Reply 1 from gemini-4-neon (medium). Saw image/png.");
+      expect((await chat({ role: "partner", aiModel: "neon", messages })).content).toBe("Reply 1 from gemini-4-hydrogen (low).");
     });
   });
 });

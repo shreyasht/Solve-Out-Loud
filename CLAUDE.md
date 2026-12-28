@@ -4,7 +4,7 @@ Instructions for Claude when working on the Solve Out Loud codebase (built on Sy
 
 ## Project Overview
 
-Solve Out Loud (built on SystemDesign.ai) is a browser app, run locally with Claude Code or Codex (see LOCAL_SETUP.md), for practicing system design, coding, low-level design and leadership interviews. Users draw architecture diagrams on an Excalidraw canvas, record their sessions (drawing + audio), interact with an AI interviewer chatbot, and receive AI-powered evaluations.
+Solve Out Loud (built on SystemDesign.ai) is a browser app, run locally with Claude Code, Codex or Gemini (see LOCAL_SETUP.md), for practicing system design, coding, low-level design and leadership interviews. Users draw architecture diagrams on an Excalidraw canvas, record their sessions (drawing + audio), interact with an AI interviewer chatbot, and receive AI-powered evaluations.
 
 ## Tech Stack
 
@@ -68,12 +68,13 @@ The `Recorder` class (`src/features/recorder/model/Recorder.ts`) captures canvas
 - **CSS** — all styles in `src/styles.css`, no CSS modules or CSS-in-JS
 - **No utility libraries** — no lodash, no axios. Uses native `fetch`, `crypto.randomUUID()`, etc.
 
-## Local mode (Claude Code or Codex + Whisper)
+## Local mode (Claude Code, Codex or Gemini + Whisper)
 
-To set up and run the app locally with Claude Code or Codex as the AI and local Whisper for
+To set up and run the app locally with Claude Code, Codex or Gemini as the AI and local Whisper for
 transcription (no API keys), follow `LOCAL_SETUP.md`. Key files: `server/local-ai-server.mjs`,
-`server/transcribe.py`, `src/shared/lib/ai/localMode.ts`. `server/codex.mjs` talks to Codex. Never read or
-reuse Claude Code's or Codex's login or tokens; only run the `claude` or `codex` program.
+`server/transcribe.py`, `src/shared/lib/ai/localMode.ts`. `server/codex.mjs` talks to Codex and
+`server/antigravity.mjs` to Gemini, through Google's Antigravity CLI. Never read or
+reuse Claude Code's, Codex's or Antigravity's login or tokens; only run the `claude`, `codex` or `agy` program.
 
 ## Commands
 

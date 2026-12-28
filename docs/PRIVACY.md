@@ -13,6 +13,9 @@ The short version is in the [README](../README.md#privacy-and-usage). These are 
   text), the chat so far, your drawing as text (its labels and what connects to what) or your code and
   its test results and, for the judge, the session's timing and a picture of the final canvas. Audio is
   never sent.
+- **With Gemini, check what Google may keep.** [Google's terms](https://antigravity.google/terms) let it use what you say to
+  Antigravity to improve its products unless you turn that off in Antigravity's settings. Interviews also show up among
+  your Antigravity conversations.
 - **Your leadership stories stay with you.** They're about real people, so the story bank and your notes are kept
   like your recordings: in your browser's storage and in `~/SolveOutLoud` (`stories.json`). Your AI tool gets the
   text of what you say, as in every interview, so leave out real names. Your notes and the story bank are never
@@ -28,8 +31,8 @@ The short version is in the [README](../README.md#privacy-and-usage). These are 
   command; it never reads, copies or stores your login or tokens, and usage counts against your plan's
   limits. Judging one interview takes four calls to the judge's model: one to list what a strong answer
   covers, then three to score (three in all for a leadership round). It's meant for your own practice on your own computer: don't host it for
-  others. Both [Anthropic](https://code.claude.com/docs/en/legal-and-compliance) and
-  [OpenAI](https://learn.chatgpt.com/docs/app-server) rule that out for sign-ins with a plan.
+  others. [Anthropic](https://code.claude.com/docs/en/legal-and-compliance),
+  [OpenAI](https://learn.chatgpt.com/docs/app-server) and [Google](https://antigravity.google/terms) rule that out for sign-ins with a plan.
 - **Optional scorecards go only where you point them.** If you turn them on, a Markdown scorecard is
   committed and pushed, with your own git, to the repo you chose. It holds the feedback, including short
   quotes of what you said, so pick a private repo if that matters. Nothing else is pushed anywhere.

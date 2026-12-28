@@ -2,10 +2,10 @@
 
 ## Project
 
-Solve Out Loud (built on SystemDesign.ai) — a React + TypeScript app that runs in the browser with Claude Code or Codex, for practicing system design, coding, low-level design and leadership interviews. Users draw on an Excalidraw canvas or write code, talk with an AI interviewer, and get AI-scored evaluations.
+Solve Out Loud (built on SystemDesign.ai) — a React + TypeScript app that runs in the browser with Claude Code, Codex or Gemini, for practicing system design, coding, low-level design and leadership interviews. Users draw on an Excalidraw canvas or write code, talk with an AI interviewer, and get AI-scored evaluations.
 
-To set the app up on someone's computer, follow `LOCAL_SETUP.md`. The app only runs the unmodified `claude` or `codex`
-program: never read, copy or reuse either one's login or tokens.
+To set the app up on someone's computer, follow `LOCAL_SETUP.md`. The app only runs the unmodified `claude`, `codex` or `agy`
+program: never read, copy or reuse any one's login or tokens.
 
 ## Stack
 

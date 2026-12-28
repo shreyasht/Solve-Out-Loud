@@ -32,6 +32,8 @@ Claude Code (`claude -p`) is in `local-ai-server.mjs`: one process is started ah
 Codex (`codex app-server`) is in `server/codex.mjs`: one process stays running for all of them. It uses a part of
 Codex that OpenAI calls experimental, to keep people's own settings and tools out of an interview, so after a Codex
 update try `node test/codex-check.mjs`. It runs the real Codex with a stand-in for OpenAI, and needs no sign-in.
+Gemini (`agy acp`) is in `server/antigravity.mjs` and works the same way, over the Agent Client Protocol. There's no such
+check for it yet: its tests use a stand-in, so after an Antigravity update try an interview.
 
 Rules for any backend: never read, copy or store the tool's credentials; build commands as argument
 lists, not shell strings; keep anything that chooses a command in `solve-out-loud.config.json`, never in a

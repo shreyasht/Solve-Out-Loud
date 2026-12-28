@@ -66,9 +66,9 @@ export type Settings = {
   interviewerName: string;
   /** Set once settings saved under the interviewer's old name have been moved to the new one. */
   interviewerRenamed?: boolean;
-  /** Model for the interviewer and question writing; empty = the AI tool's default (Sonnet for Claude Code, Sol for Codex). */
+  /** Model for the interviewer and question writing; empty = the AI tool's default (Sonnet for Claude Code, Sol for Codex, Helium for Gemini). */
   localInterviewerModel: string;
-  /** Model for the judge; empty = the AI tool's default (Opus for Claude Code, Astra for Codex). */
+  /** Model for the judge; empty = the AI tool's default (Opus for Claude Code, Astra for Codex, Neon for Gemini). */
   localJudgeModel: string;
   /** The settings you've picked in the app. The rest follow your config file, or the defaults. Missing if they were saved before this was kept. */
   chosen?: (keyof Settings)[];

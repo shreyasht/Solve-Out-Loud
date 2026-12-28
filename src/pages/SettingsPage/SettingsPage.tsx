@@ -191,8 +191,8 @@ function AiSection({ settings, set, name }: SectionProps) {
           label="AI tool"
           hint={
             <>
-              Runs on this computer, no API keys needed. To switch, stop the app and run <code>npm run setup:codex</code> or{" "}
-              <code>npm run setup:claude</code>.
+              Runs on this computer, no API keys needed. To switch, stop the app and run <code>npm run setup:claude</code>,{" "}
+              <code>npm run setup:codex</code> or <code>npm run setup:gemini</code>.
             </>
           }
         >
@@ -207,7 +207,7 @@ function AiSection({ settings, set, name }: SectionProps) {
         />
         <Text
           label="Judge's model"
-          hint="Claude Code: sonnet, opus, haiku. Codex: sol, astra, terra, luna. Or a full model name."
+          hint="Claude Code: sonnet, opus, haiku. Codex: sol, astra, terra, luna. Gemini: helium, neon, carbon, hydrogen. Or a full model name."
           value={settings.localJudgeModel}
           placeholder={aiInfo?.models.judge ?? "opus"}
           onChange={(v) => set("localJudgeModel", v)}

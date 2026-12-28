@@ -12,13 +12,13 @@
 // one, and each turn sends only what's new: what was said since, and how things stand now
 // (the clock, the canvas or code).
 
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { buildPrompt } from "./ai-backends.mjs";
-import { forSpawn, stopProgram } from "./windows.mjs";
+import { connect, findTalk, newPieces } from "./ai-program.mjs";
+import { stopProgram } from "./windows.mjs";
 
 const CODEX_BIN = process.env.CODEX_BIN || "codex";
 /** The first version that can keep your own settings and tools out of a thread. */
@@ -32,75 +32,29 @@ const BASE_INSTRUCTIONS =
   'A conversation arrives in pieces. Lines that start with "User:" or "Assistant:" are what was really said and heard, ' +
   "word for word. What comes after them (such as the clock, the drawing or the code) is how things stand now and " +
   "replaces what earlier messages said about it. Reply with only the requested text, with no label in front.";
-const REPLACED = "(This replaces the last message and your reply to it, which nobody heard.)";
 
 let app = null; // a promise for the running app-server
 let program = null; // its process
 
-function connect(dir) {
-  // `notify` is a program some people have Codex run after every reply.
-  const start = forSpawn(CODEX_BIN, ["app-server", "-c", "notify=[]"]);
-  const child = spawn(start.cmd, start.args, { cwd: dir, shell: start.shell, windowsHide: true });
-  program = child;
-  const state = { child, dir, waiting: new Map(), turns: new Map(), talks: [], models: [], version: "" };
-  let nextId = 0;
-  let stderr = "";
-  let buffer = "";
-  const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
-  state.notify = (method, params = {}) => send({ method, params });
-  state.request = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      if (state.stopped) return reject(state.stopped);
-      const id = (nextId += 1);
-      state.waiting.set(id, { resolve, reject });
-      send({ id, method, params });
-    });
-  const receive = (msg) => {
-    if (msg.method && msg.id !== undefined) {
-      // Codex asks to run something or to see more. Never needed here, so the answer is no.
-      send({ id: msg.id, error: { code: -32601, message: "Not available in Solve Out Loud" } });
-    } else if (msg.method) {
-      state.turns.get(msg.params?.threadId)?.(msg.method, msg.params);
-    } else {
-      const job = state.waiting.get(msg.id);
-      state.waiting.delete(msg.id);
-      if (msg.error) job?.reject(new Error(`Codex reported an error: ${msg.error.message}`));
-      else job?.resolve(msg.result);
-    }
-  };
-  child.stdout.setEncoding("utf8");
-  child.stdout.on("data", (data) => {
-    buffer += data;
-    let nl;
-    while ((nl = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, nl);
-      buffer = buffer.slice(nl + 1);
-      let msg = null;
-      try {
-        msg = JSON.parse(line);
-      } catch {
-        // Not a message.
-      }
-      if (msg) receive(msg);
-    }
+function connectCodex(dir) {
+  const state = connect({
+    label: "Codex",
+    bin: CODEX_BIN,
+    args: ["app-server", "-c", "notify=[]"], // `notify` is a program some people have Codex run after every reply
+    dir,
+    conversationOf: (params) => params.threadId,
+    // Codex asks to run something or to see more. Never needed here, so the answer is no.
+    decline: () => ({ error: { code: -32601, message: "Not available in Solve Out Loud" } }),
+    onStop: (child) => {
+      if (program === child) app = program = null; // the next request starts it again
+    },
   });
-  child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-2000)));
-  child.stdin.on("error", () => {}); // it stopped; "close" says so below
-  const stopped = (why) => {
-    if (state.stopped) return;
-    state.stopped = new Error(why);
-    if (program === child) app = program = null; // the next request starts it again
-    for (const job of state.waiting.values()) job.reject(state.stopped);
-    for (const turn of state.turns.values()) turn("stopped", {});
-    void rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => {}); // Windows keeps it busy for a moment
-  };
-  child.on("error", (err) => stopped(`Could not start "${CODEX_BIN}": ${err.message}`));
-  child.on("close", (code) => stopped(`Codex stopped (exit ${code}). ${stderr.trim()}`));
-  return state;
+  program = state.child;
+  return Object.assign(state, { models: [], version: "" });
 }
 
 async function start() {
-  const state = connect(await mkdtemp(path.join(os.tmpdir(), "solve-out-loud-codex-")));
+  const state = connectCodex(await mkdtemp(path.join(os.tmpdir(), "solve-out-loud-codex-")));
   try {
     const { userAgent = "" } = await state.request("initialize", {
       clientInfo: { name: "solve-out-loud", title: "Solve Out Loud", version: "1.0.0" },
@@ -195,29 +149,6 @@ async function newTalk(state, model, system) {
   return { threadId: thread.id, model, system, sent: [], reply: "", firstRead: 0, read: 0, turn: null, stopping: false };
 }
 
-/** The thread that already holds this conversation. Only its last message may differ: you went on with your answer. */
-function findTalk(talks, model, system, parts) {
-  return talks.find(
-    (t) =>
-      t.model === model &&
-      t.system === system &&
-      (!t.turn || t.stopping) &&
-      t.read - t.firstRead < MAX_GROWTH_TOKENS &&
-      parts.length >= t.sent.length &&
-      t.sent.slice(0, parts.length > t.sent.length ? undefined : -1).every((part, i) => part === parts[i]),
-  );
-}
-
-/** What a thread hasn't been told yet. */
-function newPieces({ sent, reply }, parts) {
-  if (!sent.length) return parts;
-  // You kept talking (or asked again), so the last message comes again, now complete.
-  if (parts.length === sent.length) return [REPLACED, parts.at(-1)];
-  const added = parts.slice(sent.length);
-  // It knows its own reply, unless you cut it short.
-  return added[0] === `Assistant: ${reply}` ? added.slice(1) : added;
-}
-
 /** One turn in a thread; `onDelta` receives the reply as it streams. */
 async function runTurn(state, talk, input, { effort, only, onDelta, onUsage, timeoutMs, signal }) {
   let full = "";
@@ -284,10 +215,10 @@ export async function askCodex(messages, { model = "", only = false, judge = fal
     state.request("thread/unsubscribe", { threadId: talk.threadId }).catch(() => {});
   };
 
-  let talk = parts && findTalk(state.talks, name, system, parts);
+  let talk = parts && findTalk(state.talks, name, system, parts, MAX_GROWTH_TOKENS);
   if (talk?.turn) {
     await talk.turn; // a reply you talked over takes a moment to stop
-    talk = findTalk(state.talks, name, system, parts);
+    talk = findTalk(state.talks, name, system, parts, MAX_GROWTH_TOKENS);
   }
   if (!talk || talk.turn) {
     talk = await newTalk(state, name, system);

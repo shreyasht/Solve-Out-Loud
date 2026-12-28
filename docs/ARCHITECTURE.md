@@ -27,6 +27,7 @@ flowchart LR
   subgraph AI["AI tool (your own sign-in)"]
     Claude["Claude Code<br/>claude -p (default, kept warm, streamed)"]
     Codex["Codex<br/>codex app-server (kept running, streamed)"]
+    Gemini["Gemini<br/>agy acp (kept running, streamed)"]
   end
 
   Whisper["faster-whisper<br/>server/transcribe.py"]
@@ -39,8 +40,10 @@ flowchart LR
   Browser -- "prompts, audio, text (localhost)" --> Bridge
   Chat --> Claude
   Chat -- or --> Codex
+  Chat -- or --> Gemini
   Claude -. "prompts only" .-> Cloud
   Codex -. "prompts only" .-> Cloud
+  Gemini -. "prompts only" .-> Cloud
   STT --> Whisper
   TTS --> Kokoro
   Run --> Java
@@ -53,7 +56,7 @@ The same picture in plain text:
 ```
  Browser (127.0.0.1:5180)                    Local bridge (127.0.0.1 only)            On your computer
  ┌──────────────────────────────┐            ┌──────────────────────────┐
- │ Canvas or editor + recorder  │            │ /api/chat ───────────────┼──► Claude Code or Codex ──► AI provider
+ │ Canvas or editor + recorder  │            │ /api/chat ───────────────┼──► Claude Code, Codex or Gemini ──► AI provider
  │ Hobbs voice pill (mic, VAD)  │──localhost─│ /api/transcribe ─────────┼──► faster-whisper (transcribe.py)     (prompts only)
  │ Home, scores, settings       │            │ /api/tts ────────────────┼──► Kokoro (tts.py)
  │ IndexedDB (all your data)    │            │ /api/run ────────────────┼──► Java, with limits (code-runner.mjs)
@@ -87,13 +90,13 @@ each other (`src/features/chatbot/lib/voiceTurn.ts`).
 3. If you look finished, Hobbs prepares his reply in silence: your words, the question, the chat so far, what's on the canvas (as text) and the interviewer's
    instructions go to `/api/chat`.
 4. The bridge hands them to a `claude -p` process it started ahead of time, or to the `codex app-server`
-   it keeps running, and streams the reply back as it's written.
+   or `agy acp` it keeps running, and streams the reply back as it's written.
 5. As each sentence arrives, the browser asks `/api/tts` for audio from Kokoro. A long first sentence
    is split at a comma, so its first words are ready sooner.
 6. Your turn ends after 2 s of quiet (a setting; an answer that ends on "um", "and" or "so" gets a few
    seconds more). Only then are your words shown and is Hobbs heard, right away if his reply is ready.
 
-If you go on before he's heard, the prepared reply is stopped, also in Claude Code or Codex, and your words are
+If you go on before he's heard, the prepared reply is stopped, also in the AI tool, and your words are
 joined into one answer. Each dropped reply is a model call on your plan, so after two in one answer he
 waits longer before preparing another, and after four he waits for the end of your turn.
 
@@ -140,6 +143,13 @@ your canvas or code. It finds the thread by comparing the conversation word for 
 too. If you talk over a reply, the thread goes on, with a note that your full answer replaces the last message. Old
 clocks and drawings pile up in a thread, so now and then the interview moves to a fresh one. In a simulated
 45-minute interview that cut the cost of reading by about 70%. The judge's three runs can't share what they read.
+
+**With Gemini** it works as with Codex (`server/antigravity.mjs`; what the two share is in `server/ai-program.mjs`), in one
+Antigravity conversation. Google's terms ask for that too: the interview is a conversation Antigravity holds, with our
+screen on it, not single requests passed through to the model. The instructions go at the top of the first message, because
+the agent file is the same for Hobbs, the judge and the partner. That file also tells Gemini to hold back what it's
+told to hold back and to skip Markdown. Its effect on hints and scores hasn't been measured with the real Gemini yet:
+`npm run judge:check` and `npm run partner:check` do that on a computer where it's signed in.
 
 After each reply the terminal shows a `[tokens]` line, with what the AI tool itself says was read, reused and
 written since the app started. If "reused" stays near 0%, something at the start of the prompt is changing.
@@ -248,7 +258,7 @@ editor, runner and recording. It's told apart by its problem, which has a `chang
   you've changed since, and Ctrl+Z takes back one answer as one step.
 - **Whose code is whose.** What the partner writes is a change of its own in the recording (`by: "partner"`).
   Hobbs gets the code with its lines marked, plus the last few requests. The judge gets all of it.
-- **The partner's model** is always the smallest: Haiku with Claude Code, Luna with Codex. No setting changes
+- **The partner's model** is always the smallest: Haiku with Claude Code, Luna with Codex, Hydrogen with Gemini. No setting changes
   it. The server checks which model really answered, and gives an error if it was another one.
 
 ### Running your code

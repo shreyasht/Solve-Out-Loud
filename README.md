@@ -5,7 +5,7 @@
 <h1 align="center">Solve Out Loud</h1>
 
 <p align="center">
-  <strong>Practice system design, coding, low-level design and leadership interviews out loud with an AI interviewer, graded at your level, from Senior to Director.<br/>Runs on your own Claude Code or Codex, no API key needed.</strong>
+  <strong>Practice system design, coding, low-level design and leadership interviews out loud with an AI interviewer, graded at your level, from Senior to Director.<br/>Runs on your own Claude Code, Codex or Gemini, no API key needed.</strong>
 </p>
 
 <p align="center">
@@ -25,7 +25,8 @@ pushes back. At the end you get a score, a hire verdict and what to fix first.
 ## Quick start with Claude Code
 
 You need a paid Claude plan (Pro, Max or Team, for example; the free plan doesn't include Claude Code) and
-Chrome, Edge or Firefox. On ChatGPT instead? See [Quick start with Codex](#quick-start-with-codex).
+Chrome, Edge or Firefox. On ChatGPT instead? See [Quick start with Codex](#quick-start-with-codex). On Gemini?
+See [Quick start with Gemini](#quick-start-with-gemini).
 
 **1. Install [Claude Code](https://code.claude.com/docs/en/quickstart).** Open a terminal and paste:
 
@@ -87,15 +88,51 @@ Codex asks before it downloads anything or works outside its folder.
 
 **3. Start it** as in step 3 above.
 
-<details>
-<summary><strong>Prefer to set it up yourself?</strong></summary>
+## Quick start with Gemini
 
-With everything under [Requirements](#requirements) installed and Claude Code or Codex signed in:
+You need a personal Google account and Chrome, Edge or Firefox. The app uses Gemini through Google's **Antigravity CLI**
+(`agy`), not the older Gemini CLI, which no longer works with personal accounts. The free plan is enough to try it, with a
+weekly limit; Google AI Pro and Ultra have higher limits and a stronger model for the judge.
+
+Gemini support is new. It's tested against a stand-in, not yet in full interviews with a real account, so please
+[report](https://github.com/shreyasht/Solve-Out-Loud/issues) what doesn't work.
+
+**1. Install the [Antigravity CLI](https://antigravity.google/docs/getting-started).** Open a terminal and paste:
+
+```bash
+# Mac or Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+**2. Sign in.** Open a new terminal, run `agy login` and sign in with your Google account in the browser. If you have it
+already, run `agy update` first.
+
+**3. Set up Solve Out Loud.** With Node.js, Python and Git from [Requirements](#requirements) installed:
 
 ```bash
 git clone https://github.com/shreyasht/Solve-Out-Loud.git solve-out-loud
 cd solve-out-loud
-npm run setup   # installs everything, downloads the voice models, checks your AI tool (Codex: npm run setup:codex)
+npm run setup:gemini
+npm run local
+```
+
+Then open **http://127.0.0.1:5180**. By default Google can use what you say to its AI to improve its products: you can
+turn that off in Antigravity's settings, which is worth doing before a leadership round.
+
+<details>
+<summary><strong>Prefer to set it up yourself?</strong></summary>
+
+With everything under [Requirements](#requirements) installed and Claude Code, Codex or Antigravity signed in:
+
+```bash
+git clone https://github.com/shreyasht/Solve-Out-Loud.git solve-out-loud
+cd solve-out-loud
+npm run setup   # installs everything, downloads the voice models, checks your AI tool (or setup:codex, setup:gemini)
 npm run local   # builds the app and starts it at http://127.0.0.1:5180
 ```
 
@@ -132,8 +169,8 @@ The full list is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## Requirements
 
-- **Claude Code** (the default, with a paid Claude plan) or **Codex** 0.179 or newer (with a ChatGPT plan
-  that includes it), signed in with your own account.
+- **Claude Code** (the default, with a paid Claude plan), **Codex** 0.179 or newer (with a ChatGPT plan
+  that includes it) or **Gemini** through the Antigravity CLI 1.5 or newer (with a Google account), signed in with your own account.
 - Node.js 20+, Python 3.10 to 3.13, and Git. It runs on macOS, Linux and Windows,
   and has been used most on a Mac so far.
 - A microphone (Chrome, Edge or Firefox).
@@ -143,11 +180,11 @@ The full list is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 ## Privacy and usage
 
 - **Your voice stays on your computer.** Audio is never sent, and there's no account and no analytics.
-- **Text goes to your AI tool.** Claude Code or Codex gets what you said, and your drawing or code.
+- **Text goes to your AI tool.** Claude Code, Codex or Gemini gets what you said, and your drawing or code.
 - **It uses your own plan.** Scoring one interview takes four requests. The app never reads your login.
 - **Your Java code runs on your computer.** On a Mac it can't reach the network or your home folder. On Linux
   and Windows it can, so run only code you trust.
-- **It's for your own practice.** Don't host it for others: Anthropic and OpenAI don't allow that with a plan
+- **It's for your own practice.** Don't host it for others: Anthropic, OpenAI and Google don't allow that with a plan
   sign-in.
 
 More detail, including optional scorecards in git and the separate web build, is in
@@ -158,7 +195,7 @@ More detail, including optional scorecards in git and the separate web build, is
 ```mermaid
 flowchart LR
   B["Browser: canvas, Hobbs voice pill,<br/>scores, IndexedDB"] -- localhost --> S["Local bridge<br/>127.0.0.1 only"]
-  S --> A["AI tool:<br/>Claude Code or Codex"]
+  S --> A["AI tool:<br/>Claude Code, Codex or Gemini"]
   S --> W["Whisper (speech to text)"]
   S --> K["Kokoro (Hobbs's voice)"]
   S --> D[("~/SolveOutLoud backup")]
@@ -176,6 +213,7 @@ Claude Code is the default. To switch, stop the app and run one of these, then s
 
 ```bash
 npm run setup:codex
+npm run setup:gemini
 npm run setup:claude
 ```
 
@@ -191,15 +229,18 @@ defaults. You can also set them in the config file, as `"interviewerModel"` and 
 |---|---|---|---|
 | Claude Code | `sonnet` | `opus` | `haiku`, or a full model name |
 | Codex | `sol` | `astra` | `terra`, `luna`, or a full model name |
+| Gemini | `helium` | `neon` | `carbon`, `hydrogen`, or a full model name (`agy models` lists yours) |
 
-The AI partner in low-level design interviews always uses the smallest model, Haiku or Luna, and nothing sets it to a bigger one.
+The AI partner in low-level design interviews always uses the smallest model, Haiku, Luna or Hydrogen, and nothing sets it to a bigger one.
 If your plan doesn't have it, the partner says so and doesn't answer.
 
 Each short name means the newest model of that kind. If your ChatGPT plan has no model of that kind, Codex's own default is used.
+With Gemini it's Helium: Neon and Carbon need a paid Google AI plan, so on a free one Helium is also the judge.
 
-**What's the same.** With both, Hobbs's reply is streamed, talking over him stops it, the judge sees a picture
+**What's the same.** With all three, Hobbs's reply is streamed, talking over him stops it, the judge sees a picture
 of your drawing, and what was read once is reused to save your plan. Your own settings, instructions, tools and
-MCP servers for Claude Code or Codex stay out of the interview.
+MCP servers for Claude Code or Codex stay out of the interview. With Gemini the app uses an agent of its own with no
+tools, but Antigravity documents no way to leave out a personal `GEMINI.md`, and interviews show up among your Antigravity conversations.
 
 `npm run local:check` tells you which tool and models are in use, and the server prints them on start.
 

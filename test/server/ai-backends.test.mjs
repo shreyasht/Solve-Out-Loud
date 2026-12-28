@@ -30,6 +30,13 @@ describe("resolveBackend", () => {
     expect(resolveBackend({}, { SOLVE_OUT_LOUD_BACKEND: "Codex" })).toEqual(codex);
   });
 
+  it("uses Gemini with Helium and Neon when asked", () => {
+    const gemini = { name: "gemini", label: "Gemini", defaults: { interviewer: "helium", judge: "neon", partner: "hydrogen" } };
+    expect(resolveBackend({ ai: { backend: "gemini", interviewerModel: "sonnet", judgeModel: "astra" } })).toEqual(gemini);
+    expect(resolveBackend({ ai: { backend: "gemini", judgeModel: "carbon" } }).defaults.judge).toBe("carbon");
+    expect(resolveBackend({ ai: { interviewerModel: "helium" } }).defaults.interviewer).toBe("sonnet");
+  });
+
   it("skips model names left over from the other tool", () => {
     const ai = { interviewerModel: "sonnet", judgeModel: "gpt-6.2-sol" };
     expect(resolveBackend({ ai: { ...ai, backend: "codex" } }).defaults).toEqual({ interviewer: "sol", judge: "gpt-6.2-sol", partner: "luna" });

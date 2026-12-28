@@ -1,6 +1,6 @@
 // The app runs on your own computer and talks to a small server there
 // (server/local-ai-server.mjs). That server passes prompts to your installed
-// Claude Code or Codex and transcribes audio with Whisper on your machine.
+// Claude Code, Codex or Gemini and transcribes audio with Whisper on your machine.
 // No API keys are needed.
 
 import type { TranscriptionSegment } from "../../types";

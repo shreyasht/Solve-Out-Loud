@@ -25,6 +25,7 @@ async function withServer(backend, fn) {
       SOLVE_OUT_LOUD_CONFIG: path.join(home, "config.json"),
       CLAUDE_BIN: path.join(FIXTURES, "fake-claude.mjs"),
       CODEX_BIN: path.join(FIXTURES, "fake-codex.mjs"),
+      AGY_BIN: path.join(FIXTURES, "fake-agy.mjs"),
       WHISPER_PYTHON: path.join(FIXTURES, "fake-python.mjs"),
       TTS_PYTHON: path.join(FIXTURES, "fake-python.mjs"),
     },
@@ -36,7 +37,7 @@ async function withServer(backend, fn) {
       rows
         .map((row) => row.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
         .filter((row) => row && Number(row[2]) === child.pid)
-        .map(([, pid, , command]) => [command.match(/transcribe|tts|fake-claude|fake-codex/)?.[0], pid]),
+        .map(([, pid, , command]) => [command.match(/transcribe|tts|fake-claude|fake-codex|fake-agy/)?.[0], pid]),
     );
   };
   const call = (url, options = {}) =>
@@ -54,6 +55,7 @@ const patiently = { timeout: 10_000, interval: 50 };
 describe.each([
   ["claude", "fake-claude"],
   ["codex", "fake-codex"],
+  ["gemini", "fake-agy"],
 ])("freeing memory with %s", (backend, tool) => {
   const all = [tool, "transcribe", "tts"].sort();
 

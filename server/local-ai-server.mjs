@@ -2,7 +2,7 @@
 // Local AI server for Solve Out Loud (local mode).
 //
 // - Serves the built web app from ../dist.
-// - POST /api/chat        -> asks your installed Claude Code (`claude -p`) or Codex (codex.mjs)
+// - POST /api/chat        -> asks your installed Claude Code (`claude -p`), Codex (codex.mjs) or Gemini (antigravity.mjs)
 // - POST /api/transcribe  -> runs local Whisper (server/transcribe.py, faster-whisper)
 // - POST /api/run         -> compiles and runs your code in a coding interview (code-runner.mjs)
 // - POST /api/interview   -> an interview was opened: loads the voice, Whisper and the AI tool
@@ -13,7 +13,7 @@
 // It listens on 127.0.0.1 only, so nothing outside this computer can reach it.
 // (Scorecards on your phone use a separate read-only server, off until you switch it on.)
 // It never reads the AI tool's login or tokens: it only starts the unmodified
-// `claude` or `codex` program, which signs in with your own plan by itself.
+// `claude`, `codex` or `agy` program, which signs in with your own plan by itself.
 //
 // Uses Node built-ins only. Run: `npm run local` (build + start) or
 // `node server/local-ai-server.mjs` (start, after a build). `--check` tests setup.
@@ -26,6 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { antigravityStatus, askAntigravity, prewarmAntigravity, stopAntigravity } from "./antigravity.mjs";
 import { buildPrompt, modelFor, resolveBackend } from "./ai-backends.mjs";
 import { runCode, runInfo, stopRuns } from "./code-runner.mjs";
 import { CONFIG_FILE, CONFIG_NAME } from "./config-file.mjs";
@@ -483,7 +484,7 @@ async function askAI(messages, { role = "interviewer", model: requested = "", on
   const options = { model, only, onDelta, judge, picture, timeoutMs: judge ? JUDGE_TIMEOUT_MS : CHAT_TIMEOUT_MS, signal };
   try {
     const content =
-      BACKEND.name === "codex" ? await askCodex(messages, { ...options, onUsage: countTokens }) : await askClaude(messages, options);
+      KEPT_RUNNING ? await KEPT_RUNNING.ask(messages, { ...options, onUsage: countTokens }) : await askClaude(messages, options);
     return { model, content };
   } catch (err) {
     if (!only || signal?.aborted) throw err;
@@ -718,7 +719,7 @@ let idleTimer = null;
 function loadForInterview() {
   if (!worker || worker.failed) worker = startWorker();
   if (!ttsWorker || ttsWorker.failed) ttsWorker = startTtsWorker();
-  if (BACKEND.name === "codex") prewarmCodex();
+  if (KEPT_RUNNING) KEPT_RUNNING.prewarm();
   else prewarm(BACKEND.defaults.interviewer);
 }
 
@@ -729,7 +730,7 @@ function stopLoaded() {
   ttsWorker = null;
   for (const proc of warmPool.values()) stopProgram(proc.child);
   warmPool.clear();
-  stopCodex();
+  KEPT_RUNNING?.stop();
 }
 
 function stopWhenIdle() {
@@ -777,7 +778,7 @@ const NEW_BACKUP_DIR = path.join(HOME, "SolveOutLoud");
 const OLD_BACKUP_DIR = path.join(HOME, "DesignBar");
 const DEFAULT_BACKUP_DIR = existsSync(OLD_BACKUP_DIR) ? OLD_BACKUP_DIR : NEW_BACKUP_DIR;
 
-// The AI backend (Claude Code or Codex), from the config file.
+// The AI backend (Claude Code, Codex or Gemini), from the config file.
 let BACKEND;
 try {
   BACKEND = resolveBackend(await readLocalConfig(), process.env);
@@ -785,6 +786,11 @@ try {
   console.error(`[config] ${err.message}`);
   process.exit(1);
 }
+/** Codex and Gemini are one program that stays running; Claude Code (undefined here) is started for each reply. */
+const KEPT_RUNNING = {
+  codex: { ask: askCodex, status: codexStatus, prewarm: prewarmCodex, stop: stopCodex },
+  gemini: { ask: askAntigravity, status: antigravityStatus, prewarm: prewarmAntigravity, stop: stopAntigravity },
+}[BACKEND.name];
 
 /** `"allowCodeRunning": false` in the config file turns running off for good, whatever the page asks. */
 const codeRunningOff = (config) => config.allowCodeRunning === false;
@@ -1021,7 +1027,7 @@ async function health() {
     backend: BACKEND.name,
     label: BACKEND.label,
     models: BACKEND.defaults,
-    ...(BACKEND.name === "codex" ? await codexStatus(BACKEND.defaults) : await claudeStatus()),
+    ...(KEPT_RUNNING ? await KEPT_RUNNING.status(BACKEND.defaults) : await claudeStatus()),
   };
   try {
     const { code, stdout, stderr } = await run(PYTHON_BIN, [TRANSCRIBE_SCRIPT, "--check"], {
