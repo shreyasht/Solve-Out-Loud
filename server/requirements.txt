@@ -2,5 +2,5 @@
 #   .venv-whisper/bin/pip install -r server/requirements.txt
 faster-whisper>=1.2.1,<2
 # faster-whisper calls av.open(metadata_errors=...), which PyAV 19 removed.
-av>=11,<19
+av>=19.1.0,<20
 kokoro-onnx>=0.4.7,<1
