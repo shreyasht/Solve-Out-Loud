@@ -39,7 +39,7 @@ async function withServer({ repo = {}, home = {} }, fn) {
   try {
     for (let i = 0; i < 200 && !log.includes("running at"); i++) await new Promise((r) => setTimeout(r, 50));
     const base = `http://127.0.0.1:${port}`;
-    const get = async (url) => (await fetch(base + url)).json();
+    const get = async (url) => (await fetch(base + url, { headers: { Origin: base } })).json();
     const put = (url, body) => fetch(base + url, { method: "PUT", headers: { Origin: base }, body });
     await fn({ get, put, homeDir });
   } finally {

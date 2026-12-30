@@ -1,7 +1,7 @@
 // End-to-end tests for the local bridge, with stand-in programs for Claude Code,
 // Whisper and Kokoro (test/fixtures), a temporary home folder and no network.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -93,6 +93,10 @@ describe("request checks", () => {
     expect(await raw("GET", "/api/config", { Host: own, "Sec-Fetch-Site": "cross-site" })).toBe(403);
     expect(await raw("GET", "/api/config", { Host: own, "Sec-Fetch-Site": "same-origin" })).toBe(200);
     expect(await raw("GET", "/", { Host: own, "Sec-Fetch-Site": "cross-site" })).not.toBe(403);
+    // An older browser, which doesn't say.
+    expect(await raw("GET", "/api/config", { Host: own })).toBe(403);
+    expect(await raw("GET", "/api/config", { Host: own, Referer: "https://evil.example/" })).toBe(403);
+    expect(await raw("GET", "/api/config", { Host: own, Referer: `http://${own}/` })).toBe(200);
   });
 
   it("answers its own origin and reports the AI tool", async () => {
@@ -361,16 +365,25 @@ describe("disk backup", () => {
     expect(res.status).toBe(404);
   });
 
-  it("goes on working after a file it can't read, and answers 404 for a folder", async () => {
-    const folder = path.join(home, "SolveOutLoudTest", "odd");
-    mkdirSync(folder, { recursive: true });
-    const read = (name) => fetch(`${base}/api/backup/file?dir=${dir}&path=${name}`, { headers: headers() }).then((r) => r.arrayBuffer().then(() => r.status));
-    expect(await read("odd")).toBe(404);
-    if (process.platform === "linux") {
-      symlinkSync("/proc/self/mem", path.join(folder, "broken")); // opens, but reading it fails
-      await expect(read("odd/broken")).rejects.toThrow();
-    }
-    expect((await fetch(`${base}/api/ai`, { headers: headers() })).status).toBe(200);
+  it.skipIf(process.platform === "win32")("keeps what it saves from other accounts on this computer", async () => {
+    const put = await fetch(`${base}/api/backup/write?dir=~/SolveOutLoudPrivate&path=sessions/a/chat.json`, { method: "PUT", headers: headers(), body: "{}" });
+    expect(put.status).toBe(200);
+    const mode = (...parts) => statSync(path.join(home, "SolveOutLoudPrivate", ...parts)).mode & 0o777;
+    expect([mode(), mode("sessions", "a"), mode("sessions", "a", "chat.json")]).toEqual([0o700, 0o700, 0o600]);
+  });
+
+  it.skipIf(process.platform === "win32")("doesn't follow a link out of the folder, but the folder itself may be one", async () => {
+    const real = path.join(home, "elsewhere");
+    mkdirSync(path.join(real, "sessions"), { recursive: true });
+    writeFileSync(path.join(home, "secret.txt"), "secret");
+    symlinkSync(home, path.join(real, "out"));
+    symlinkSync(real, path.join(home, "LinkedBackup"));
+    const call = (method, url) => fetch(`${base}/api/backup/${url}`, { method, headers: headers(), ...(method === "PUT" && { body: "x" }) }).then((r) => r.status);
+    expect(await call("GET", "file?dir=~/LinkedBackup&path=out/secret.txt")).toBe(400);
+    expect(await call("PUT", "write?dir=~/LinkedBackup&path=out/new.txt")).toBe(400);
+    expect(existsSync(path.join(home, "new.txt"))).toBe(false);
+    expect(await call("PUT", "write?dir=~/LinkedBackup&path=sessions/b/new.txt")).toBe(200);
+    expect(await call("GET", "file?dir=~/LinkedBackup&path=sessions/b/new.txt")).toBe(200);
   });
 
   it("keeps an absolute-looking path inside the backup folder", async () => {

@@ -63,6 +63,13 @@ describe("asksForThinkingTime", () => {
     "I'd retry after one second",
     "The cache entry lives for a minute",
   ])("doesn't mistake %s for it", (t) => expect(asksForThinkingTime(t)).toBe(false));
+
+  it("answers at once after a long row of ums", () => {
+    const started = Date.now();
+    expect(asksForThinkingTime(`${"um, ".repeat(200)}we could use a queue`)).toBe(false);
+    expect(asksForThinkingTime(`${"um, ".repeat(200)}just a second`)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("headStartMs", () => {

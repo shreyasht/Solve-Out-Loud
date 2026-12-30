@@ -94,7 +94,7 @@ export const REASK_INSTRUCTION =
 const THINKING_REQUEST =
   /\b(?:let me (?:think|take a (?:second|sec|moment|minute)|gather my thoughts)|give me (?:a|one) (?:second|sec|moment|minute|min)|hold on|hang on|i need (?:a (?:second|moment|minute)|some time|to think)|thinking time)\b/i;
 /** "One second", "just a moment": only a request for time when said on its own. */
-const SHORT_PAUSE = /^(?:\W*(?:ok(?:ay)?|um+|uh+|hmm+|so|right|sorry)\W*)*(?:just )?(?:a|one) (?:second|sec|moment|minute)(?: please)?\W*$/i;
+const SHORT_PAUSE = /^\W*(?:(?:ok(?:ay)?|um+|uh+|hmm+|so|right|sorry)\W*)*(?:just )?(?:a|one) (?:second|sec|moment|minute)(?: please)?\W*$/i;
 
 /**
  * True when you're asking for time to think ("let me think", "give me a minute",

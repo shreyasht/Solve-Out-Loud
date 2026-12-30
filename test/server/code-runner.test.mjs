@@ -161,12 +161,12 @@ describe.runIf(hasJava)("running Java", () => {
     const alive = () =>
       readdirSync("/proc").filter((p) => {
         try {
-          return /^\d+$/.test(p) && /sleep\0(7711|7712)/.test(readFileSync(`/proc/${p}/cmdline`, "utf8"));
+          return /^\d+$/.test(p) && /sleep\0(7711|7712|7713)/.test(readFileSync(`/proc/${p}/cmdline`, "utf8"));
         } catch {
           return false;
         }
       });
-    const r = await runCode(main('new ProcessBuilder("setsid", "sleep", "7711").start(); new ProcessBuilder("sleep", "7712").start(); Thread.sleep(300); System.out.print("done");'));
+    const r = await runCode(main('new ProcessBuilder("setsid", "sleep", "7711").start(); new ProcessBuilder("sleep", "7712").start(); new ProcessBuilder("env", "-i", "setsid", "sleep", "7713").start(); Thread.sleep(300); System.out.print("done");'));
     expect(r.printed).toBe("done");
     expect(alive()).toEqual([]);
   });

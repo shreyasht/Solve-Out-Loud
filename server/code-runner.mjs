@@ -11,7 +11,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -122,7 +122,7 @@ export function hasSandbox() {
 const running = new Set();
 
 /** Stops a program and everything it started. */
-function killTree(child, tag) {
+function killTree(child, tag, dir) {
   if (IS_WIN) {
     spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
     return;
@@ -133,12 +133,19 @@ function killTree(child, tag) {
     // already gone
   }
   if (process.platform !== "linux") return;
-  // A program can leave its group (setsid); on Linux it's still found by the tag it inherited.
-  for (const pid of readdirSync("/proc").filter((p) => /^\d+$/.test(p))) {
-    try {
-      if (readFileSync(`/proc/${pid}/environ`, "utf8").includes(tag)) process.kill(Number(pid), "SIGKILL");
-    } catch {
-      // another user's, or already gone
+  // A program can leave its group (setsid); on Linux it's still found by the tag it inherited, or by
+  // working in the run's folder. Looked for again after finding one, which may just have started another.
+  const isOurs = (pid) => readlinkSync(`/proc/${pid}/cwd`) === dir || readFileSync(`/proc/${pid}/environ`, "utf8").includes(tag);
+  for (let found = true, tries = 0; found && tries < 10; tries++) {
+    found = false;
+    for (const pid of readdirSync("/proc").filter((p) => /^\d+$/.test(p))) {
+      try {
+        if (!isOurs(pid)) continue;
+        process.kill(Number(pid), "SIGKILL");
+        found = true;
+      } catch {
+        // another user's, or already gone
+      }
     }
   }
 }
@@ -158,7 +165,7 @@ function contained(cmd, args, { dir, javaHome, input = "", timeoutMs, signal }) 
     let ended;
     const stop = (why) => {
       ended ??= why;
-      killTree(child, tag);
+      killTree(child, tag, dir);
     };
     const timer = setTimeout(() => stop("timeout"), timeoutMs);
     const onAbort = () => stop("stopped");
@@ -188,7 +195,7 @@ function contained(cmd, args, { dir, javaHome, input = "", timeoutMs, signal }) 
       finish(-1);
     });
     child.on("exit", (code) => {
-      killTree(child, tag); // anything it left running
+      killTree(child, tag, dir); // anything it left running
       setTimeout(() => finish(code), 1000); // in case something still holds the output open
     });
     child.on("close", finish);

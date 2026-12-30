@@ -222,6 +222,7 @@ Optional settings:
   written to a folder in a local git clone you choose, committed (that file only) and pushed with your
   own git. Resuming and finishing a session updates the same file. Nothing is ever force-pushed; if a
   push fails, the file stays committed locally and the server retries every few minutes.
+  Use a private repo: a scorecard quotes what you said.
 
 To turn scorecards on, set the repo and folder in Settings, or put your personal defaults in
 `solve-out-loud.config.json` in this folder (it's in `.gitignore`, so it never gets committed):

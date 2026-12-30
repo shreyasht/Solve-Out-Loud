@@ -122,6 +122,8 @@ export async function startPhoneReview({ dir, dist, port, address = localAddress
       const { pathname } = new URL(req.url, share.url);
 
       if (req.method === "POST" && pathname === "/api/unlock") {
+        // Otherwise a website open on this network could use up the wrong codes.
+        if (req.headers.origin && req.headers.origin !== share.url) return send(403, { error: "Forbidden" });
         const code = await readShort(req);
         if (current !== share || share.wrong >= MAX_WRONG_CODES) return send(403, { error: "Switched off" });
         if (code !== share.code) {

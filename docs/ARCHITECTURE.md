@@ -384,6 +384,7 @@ a strong one about an AI agent and one that never opens the agent box, a strong 
   Model names from the browser are checked against a strict pattern before they reach a command line.
 - Commands run without a shell (except Windows, where the prompt must go through stdin), in an empty
   temporary folder, with tools turned off where the tool allows it.
-- Backup and scorecard folders must be inside your home folder; file paths are plain segments only.
+- Backup and scorecard folders must be inside your home folder; file paths are plain segments only, and a link
+  inside the folder that leads out of it isn't followed. Backups can be read only by your own account on the computer.
 - Scorecard pushes commit only their own file and never force-push.
 - The app never reads, copies or stores any tool's login or tokens.

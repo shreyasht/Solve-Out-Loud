@@ -19,8 +19,8 @@
 // `node server/local-ai-server.mjs` (start, after a build). `--check` tests setup.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -166,10 +166,12 @@ function isAllowed(req) {
   // on this computer is refused too. Browsers always name the page when something is
   // sent; only plain reads may come without it.
   if (origin ? origin !== `http://${host}` : !reading) return false;
-  // Reads carry no Origin, but browsers say when another site makes them.
+  if (!req.url.startsWith("/api/")) return true;
+  // Reads carry no Origin, but browsers say whether another site makes them. Older ones
+  // don't, so there the page that asks has to be this app's.
   const from = req.headers["sec-fetch-site"];
-  if (from && from !== "same-origin" && from !== "none" && req.url.startsWith("/api/")) return false;
-  return true;
+  if (from) return from === "same-origin" || from === "none";
+  return Boolean(origin) || (req.headers.referer || "").startsWith(`http://${host}/`);
 }
 
 // ---------- Claude Code ----------
@@ -818,23 +820,35 @@ function backupDir(raw) {
   return dir === NEW_BACKUP_DIR ? DEFAULT_BACKUP_DIR : dir;
 }
 
-/** A file path inside `root`, from simple segments only (no "..", no absolute paths). */
+/** Whether `full` is really inside `root`, also when a link on the way leads somewhere else. */
+function staysInside(root, full) {
+  if (!existsSync(root)) return true; // nothing there yet, so no links either
+  const realRoot = realpathSync(root); // the folder you chose may be a link itself
+  for (let at = full; at !== root; at = path.dirname(at)) {
+    // What doesn't exist yet is as good as the folder it goes in.
+    if (existsSync(at)) return realpathSync(at).startsWith(realRoot + path.sep);
+  }
+  return true;
+}
+
+/** A file path inside `root`, from simple segments only (no "..", no absolute paths, no links that lead out). */
 function safeChild(root, rel) {
   const parts = String(rel || "").split("/").filter(Boolean);
   if (!parts.length || parts.some((p) => p === "." || p === ".." || !/^[A-Za-z0-9._ -]+$/.test(p))) {
     throw Object.assign(new Error("Invalid file path."), { status: 400 });
   }
   const full = path.resolve(root, ...parts);
-  if (!full.startsWith(root + path.sep)) {
+  if (!full.startsWith(root + path.sep) || !staysInside(root, full)) {
     throw Object.assign(new Error("Path is outside the folder."), { status: 400 });
   }
   return full;
 }
 
-async function writeFileSafely(full, data) {
-  await mkdir(path.dirname(full), { recursive: true });
+/** `priv`: only you can read it, not other accounts on this computer. */
+async function writeFileSafely(full, data, priv = false) {
+  await mkdir(path.dirname(full), { recursive: true, ...(priv && { mode: 0o700 }) });
   const tmp = `${full}.tmp-${process.pid}`;
-  await writeFile(tmp, data);
+  await writeFile(tmp, data, priv ? { mode: 0o600 } : {});
   await rename(tmp, full);
 }
 
@@ -844,7 +858,7 @@ async function trashInBackup(dir, rel) {
   if (!existsSync(full)) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const target = path.join(dir, "_deleted", `${stamp}--${path.relative(dir, full).split(path.sep).join("--")}`);
-  await mkdir(path.dirname(target), { recursive: true });
+  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   await rename(full, target);
 }
 
@@ -1002,7 +1016,7 @@ async function health() {
     app: { ok: existsSync(path.join(DIST, "index.html")) },
   };
   try {
-    await mkdir(DEFAULT_BACKUP_DIR, { recursive: true });
+    await mkdir(DEFAULT_BACKUP_DIR, { recursive: true, mode: 0o700 });
     result.backup = { ok: true, detail: `Sessions are backed up to ${DEFAULT_BACKUP_DIR}` };
   } catch (err) {
     result.backup = { ok: false, detail: err.message };
@@ -1132,7 +1146,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === "/api/backup/write" && req.method === "PUT") {
         const full = safeChild(dir, url.searchParams.get("path"));
-        await writeFileSafely(full, await readBody(req, MAX_AUDIO_BYTES));
+        await writeFileSafely(full, await readBody(req, MAX_AUDIO_BYTES), true);
         send(res, 200, { ok: true });
         return;
       }
@@ -1343,6 +1357,8 @@ export function stopWorkers() {
 
 /** Start listening. Tests pass port 0 and no warm-up. */
 export function startServer({ port = PORT, warm = true } = {}) {
+  // The app's own backup folder from before was readable by other accounts on this computer. A folder you chose stays as you set it.
+  if (existsSync(DEFAULT_BACKUP_DIR)) void chmod(DEFAULT_BACKUP_DIR, 0o700).catch(() => {});
   return new Promise((resolve) => {
     server.listen(port, HOST, () => {
       if (warm) {

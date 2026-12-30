@@ -108,6 +108,13 @@ describe("what a phone can reach", () => {
     expect(status).toBe(403);
   });
 
+  it("doesn't let another website use up the wrong codes", async () => {
+    for (const Origin of ["https://evil.example", "null"]) {
+      for (let i = 0; i < 5; i++) expect((await fetch(`${on.url}/api/unlock`, { method: "POST", headers: { Origin }, body: wrong() })).status).toBe(403);
+    }
+    expect((await fetch(`${on.url}/api/unlock`, { method: "POST", headers: { Origin: on.url }, body: on.code })).status).toBe(200);
+  });
+
   it("asks for a new code each time it's switched on", async () => {
     const old = (await unlock(on.code)).headers.get("set-cookie").split(";")[0];
     on = await startPhoneReview({ dir, dist, port: 0, address: "127.0.0.1" });
