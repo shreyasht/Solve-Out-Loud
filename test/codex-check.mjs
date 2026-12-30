@@ -103,7 +103,7 @@ const assistant = (content) => ({ role: "assistant", content });
 const now = (content) => ({ role: "system", content });
 
 try {
-  await until("the bridge to start", () => fetch(`${base}/api/ai`).then((r) => r.ok, () => false));
+  await until("the bridge to start", () => fetch(`${base}/api/ai`, { headers: { Origin: base } }).then((r) => r.ok, () => false));
 
   const first = await chat([system, user("Hello"), now("Clock: 1")]);
   assert.match(first.content ?? "", /^Reply from gpt-\S+-sol\.$/, JSON.stringify(first));
