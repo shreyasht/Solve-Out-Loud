@@ -1,7 +1,7 @@
 // End-to-end tests for the local bridge, with stand-in programs for Claude Code,
 // Whisper and Kokoro (test/fixtures), a temporary home folder and no network.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -359,6 +359,18 @@ describe("disk backup", () => {
   it("returns 404 for a missing file", async () => {
     const res = await fetch(`${base}/api/backup/file?dir=${dir}&path=nope.json`, { headers: headers() });
     expect(res.status).toBe(404);
+  });
+
+  it("goes on working after a file it can't read, and answers 404 for a folder", async () => {
+    const folder = path.join(home, "SolveOutLoudTest", "odd");
+    mkdirSync(folder, { recursive: true });
+    const read = (name) => fetch(`${base}/api/backup/file?dir=${dir}&path=${name}`, { headers: headers() }).then((r) => r.arrayBuffer().then(() => r.status));
+    expect(await read("odd")).toBe(404);
+    if (process.platform === "linux") {
+      symlinkSync("/proc/self/mem", path.join(folder, "broken")); // opens, but reading it fails
+      await expect(read("odd/broken")).rejects.toThrow();
+    }
+    expect((await fetch(`${base}/api/ai`, { headers: headers() })).status).toBe(200);
   });
 
   it("keeps an absolute-looking path inside the backup folder", async () => {

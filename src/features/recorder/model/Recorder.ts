@@ -49,8 +49,7 @@ const CODE_LATEST_MS = 20_000;
 
 const RECORDING_SCHEMA_VERSION = "1.3";
 
-const makeId = () =>
-  globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const makeId = () => crypto.randomUUID();
 
 function snapshot(scene: SceneInput): SceneSnapshot {
   return {

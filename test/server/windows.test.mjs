@@ -14,6 +14,10 @@ describe("starting programs", () => {
     });
   });
 
+  it("keeps a backslash before a quote from undoing it", () => {
+    expect(forSpawn("tool", ["C:\\My Files\\", 'say "hi"', 'a\\"b', "C:\\plain\\"], true).args).toEqual(['"C:\\My Files\\\\"', '"say \\"hi\\""', '"a\\\\\\"b"', "C:\\plain\\"]);
+  });
+
   it("uses no shell and changes nothing elsewhere", () => {
     expect(forSpawn("my tool", ["a b", ""], false)).toEqual({ cmd: "my tool", args: ["a b", ""], shell: false });
   });

@@ -19,8 +19,8 @@
 // `node server/local-ai-server.mjs` (start, after a build). `--check` tests setup.
 
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -32,6 +32,7 @@ import { runCode, runInfo, stopRuns } from "./code-runner.mjs";
 import { CONFIG_FILE, CONFIG_NAME } from "./config-file.mjs";
 import { askCodex, codexStatus, prewarmCodex, stopCodex } from "./codex.mjs";
 import { phoneReviewState, startPhoneReview, stopPhoneReview } from "./phone-review.mjs";
+import { sendFile } from "./send-file.mjs";
 import { forSpawn, stopProgram } from "./windows.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -842,7 +843,7 @@ async function trashInBackup(dir, rel) {
   const full = safeChild(dir, rel);
   if (!existsSync(full)) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const target = path.join(dir, "_deleted", `${stamp}--${rel.split("/").filter(Boolean).join("--")}`);
+  const target = path.join(dir, "_deleted", `${stamp}--${path.relative(dir, full).split(path.sep).join("--")}`);
   await mkdir(path.dirname(target), { recursive: true });
   await rename(full, target);
 }
@@ -1051,25 +1052,23 @@ async function health() {
 
 // ---------- static files ----------
 
-function serveStatic(req, res) {
+async function serveStatic(req, res) {
   if (!existsSync(DIST)) {
     send(res, 503, "The app isn't built yet. Run: npm run local", "text/plain; charset=utf-8");
     return;
   }
   const urlPath = decodeURIComponent(new URL(req.url, `http://${HOST}`).pathname);
-  let file = path.resolve(DIST, `.${urlPath}`);
+  const file = path.resolve(DIST, `.${urlPath}`);
   // Never serve anything outside dist/.
   if (file !== DIST && !file.startsWith(DIST + path.sep)) {
     send(res, 403, "Forbidden", "text/plain");
     return;
   }
-  if (!existsSync(file) || statSync(file).isDirectory()) {
-    file = path.join(DIST, "index.html"); // single-page app fallback
-  }
-  res.writeHead(200, {
-    "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
-  });
-  createReadStream(file).pipe(res);
+  const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+  if (await sendFile(res, file, { "Content-Type": type })) return;
+  // single-page app fallback
+  if (await sendFile(res, path.join(DIST, "index.html"), { "Content-Type": MIME[".html"] })) return;
+  send(res, 404, "Not found", "text/plain; charset=utf-8");
 }
 
 // ---------- server ----------
@@ -1127,12 +1126,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === "/api/backup/file" && req.method === "GET") {
         const full = safeChild(dir, url.searchParams.get("path"));
-        if (!existsSync(full) || !(await stat(full)).isFile()) {
-          send(res, 404, { error: "Not found" });
-          return;
-        }
-        res.writeHead(200, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" });
-        createReadStream(full).pipe(res);
+        const sent = await sendFile(res, full, { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" });
+        if (!sent) send(res, 404, { error: "Not found" });
         return;
       }
       if (url.pathname === "/api/backup/write" && req.method === "PUT") {
@@ -1328,7 +1323,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" || req.method === "HEAD") {
-      serveStatic(req, res);
+      await serveStatic(req, res);
       return;
     }
     send(res, 405, { error: "Method not allowed" });

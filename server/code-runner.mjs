@@ -220,10 +220,10 @@ const java = {
   async run({ dir, tool, code, call, tests, signal }) {
     const limits = { dir, javaHome: tool.home, signal };
     const flags = [...JAVA_RUN_FLAGS, `-Duser.home=${dir}`, `-Djava.io.tmpdir=${dir}`, "-cp", dir];
-    // What's declared, going by the code without its comments.
-    const declared = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
+    // What's declared, going by the code without its comments. One that's never closed runs to the end.
+    const declared = code.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/.*/g, "");
     // Java wants a public class in a file of the same name.
-    const publicClass = declared.match(/^\s*public\s+(?:(?:final|abstract)\s+)*class\s+(\w+)/m)?.[1];
+    const publicClass = declared.match(/^[ \t]*public\s+(?:(?:final|abstract)\s+)*class\s+(\w+)/m)?.[1];
     const file = `${publicClass ?? "Solution"}.java`;
     const files = [file];
     await writeFile(path.join(dir, file), onePublicType(code, publicClass), "utf8");

@@ -6,11 +6,13 @@
 // the code shown on this computer first, and too many wrong codes switch it off.
 
 import { randomBytes, randomInt } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+
+import { sendFile } from "./send-file.mjs";
 
 const COOKIE = "solve_out_loud_phone";
 const MAX_WRONG_CODES = 5;
@@ -111,10 +113,8 @@ export async function startPhoneReview({ dir, dist, port, address = localAddress
       res.writeHead(status, { ...HEADERS, "Content-Type": "application/json", ...headers });
       res.end(JSON.stringify(body));
     };
-    const file = (full, type) => {
-      if (!existsSync(full)) return send(404, { error: "Not found" });
-      res.writeHead(200, { ...HEADERS, "Content-Type": type });
-      createReadStream(full).pipe(res);
+    const file = async (full, type) => {
+      if (!(await sendFile(res, full, { ...HEADERS, "Content-Type": type }))) send(404, { error: "Not found" });
     };
     try {
       // The address has to be this one, so a website can't point its own name here.
@@ -138,9 +138,9 @@ export async function startPhoneReview({ dir, dist, port, address = localAddress
       if (req.method !== "GET") return send(405, { error: "Method not allowed" });
 
       // The page itself holds nothing personal; it asks for the code before it can load any scorecard.
-      if (pathname === "/") return file(path.join(dist, "scorecards.html"), "text/html; charset=utf-8");
+      if (pathname === "/") return await file(path.join(dist, "scorecards.html"), "text/html; charset=utf-8");
       const asset = pathname.match(/^\/assets\/([A-Za-z0-9_-][A-Za-z0-9._-]*)$/);
-      if (asset) return file(path.join(dist, "assets", asset[1]), TYPES[path.extname(asset[1])] ?? "application/octet-stream");
+      if (asset) return await file(path.join(dist, "assets", asset[1]), TYPES[path.extname(asset[1])] ?? "application/octet-stream");
 
       if (pathname === "/api/scorecards") {
         const cookies = (req.headers.cookie ?? "").split(/;\s*/);

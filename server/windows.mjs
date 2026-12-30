@@ -4,9 +4,9 @@ import { spawn } from "node:child_process";
 
 const IS_WIN = process.platform === "win32";
 
-/** Puts quotes around an argument that cmd.exe would otherwise split up or read as its own syntax. */
+/** Puts quotes around an argument that cmd.exe would otherwise split up or read as its own syntax. Backslashes right before a quote are doubled, or they would undo it. */
 function quoteForWindows(a) {
-  return a === "" ? '""' : /[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a;
+  return a === "" ? '""' : /[\s"&|<>^()]/.test(a) ? `"${a.replace(/(\\*)("|$)/g, (_, slashes, end) => slashes + slashes + (end && '\\"'))}"` : a;
 }
 
 /**

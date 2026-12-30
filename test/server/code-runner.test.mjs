@@ -125,6 +125,12 @@ describe.runIf(hasJava)("running Java", () => {
     expect((await runCode({ language: "java", code: "class Solution {}" })).printed).toMatch(/Add a main method/);
   });
 
+  it("reads long code without holding up the app", async () => {
+    const r = await runCode({ language: "java", code: `${"\n".repeat(90_000)}${"/* ".repeat(30_000)}` });
+    expect(r.status).toBe("compile-error");
+    expect(r.ms).toBeLessThan(15_000);
+  }, 60_000);
+
   it("gives the code none of your environment", async () => {
     process.env.SOLVE_OUT_LOUD_TEST_SECRET = "s3cret";
     const r = await runCode(main("System.out.println(System.getenv()); System.out.println(System.getProperty(\"user.home\"));"));
