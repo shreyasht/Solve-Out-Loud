@@ -382,6 +382,12 @@ describe("disk backup", () => {
     expect(await call("GET", "file?dir=~/LinkedBackup&path=out/secret.txt")).toBe(400);
     expect(await call("PUT", "write?dir=~/LinkedBackup&path=out/new.txt")).toBe(400);
     expect(existsSync(path.join(home, "new.txt"))).toBe(false);
+    symlinkSync(path.join(home, "not-there"), path.join(real, "nowhere"));
+    expect(await call("PUT", "write?dir=~/LinkedBackup&path=nowhere")).toBe(400);
+    symlinkSync(home, path.join(real, "_deleted"));
+    writeFileSync(path.join(real, "b.json"), "{}");
+    expect(await call("POST", "trash?dir=~/LinkedBackup&path=b.json")).toBe(400);
+    expect(existsSync(path.join(real, "b.json"))).toBe(true);
     expect(await call("PUT", "write?dir=~/LinkedBackup&path=sessions/b/new.txt")).toBe(200);
     expect(await call("GET", "file?dir=~/LinkedBackup&path=sessions/b/new.txt")).toBe(200);
   });

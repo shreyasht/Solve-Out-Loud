@@ -7,8 +7,9 @@ import { sendFile } from "../../server/send-file.mjs";
 
 const dir = mkdtempSync(path.join(os.tmpdir(), "solve-out-loud-send-"));
 let base;
+const files = { "/a.txt": path.join(dir, "a.txt"), "/folder": dir, "/missing": path.join(dir, "nope"), "/broken": "/proc/self/mem" };
 const server = http.createServer(async (req, res) => {
-  const file = req.url === "/broken" ? "/proc/self/mem" : path.join(dir, req.url);
+  const file = Object.entries(files).find(([url]) => url === req.url)[1];
   if (!(await sendFile(res, file, { "Content-Type": "text/plain" }))) res.writeHead(404).end();
 });
 beforeAll(async () => {
@@ -23,8 +24,8 @@ afterAll(() => {
 
 it("sends a file, and nothing for a folder or a missing one", async () => {
   expect(await (await fetch(`${base}/a.txt`)).text()).toBe("hello");
-  expect((await fetch(`${base}/`)).status).toBe(404);
-  expect((await fetch(`${base}/nope`)).status).toBe(404);
+  expect((await fetch(`${base}/folder`)).status).toBe(404);
+  expect((await fetch(`${base}/missing`)).status).toBe(404);
 });
 
 // This one opens, but reading it fails.

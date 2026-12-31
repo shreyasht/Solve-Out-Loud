@@ -19,7 +19,8 @@
 // `node server/local-ai-server.mjs` (start, after a build). `--check` tests setup.
 
 import { spawn } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -825,8 +826,9 @@ function staysInside(root, full) {
   if (!existsSync(root)) return true; // nothing there yet, so no links either
   const realRoot = realpathSync(root); // the folder you chose may be a link itself
   for (let at = full; at !== root; at = path.dirname(at)) {
-    // What doesn't exist yet is as good as the folder it goes in.
+    // What doesn't exist yet is as good as the folder it goes in. A link to nothing does exist.
     if (existsSync(at)) return realpathSync(at).startsWith(realRoot + path.sep);
+    if (lstatSync(at, { throwIfNoEntry: false })) return false;
   }
   return true;
 }
@@ -847,9 +849,14 @@ function safeChild(root, rel) {
 /** `priv`: only you can read it, not other accounts on this computer. */
 async function writeFileSafely(full, data, priv = false) {
   await mkdir(path.dirname(full), { recursive: true, ...(priv && { mode: 0o700 }) });
-  const tmp = `${full}.tmp-${process.pid}`;
-  await writeFile(tmp, data, priv ? { mode: 0o600 } : {});
-  await rename(tmp, full);
+  const tmp = `${full}.tmp-${randomUUID()}`;
+  try {
+    await writeFile(tmp, data, { flag: "wx", ...(priv && { mode: 0o600 }) }); // "wx": only ever a new file
+    await rename(tmp, full);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
 }
 
 /** Move a file or folder into <dir>/_deleted instead of deleting it. */
@@ -857,7 +864,7 @@ async function trashInBackup(dir, rel) {
   const full = safeChild(dir, rel);
   if (!existsSync(full)) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const target = path.join(dir, "_deleted", `${stamp}--${path.relative(dir, full).split(path.sep).join("--")}`);
+  const target = safeChild(dir, `_deleted/${stamp}--${path.relative(dir, full).split(path.sep).join("--")}`);
   await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
   await rename(full, target);
 }
@@ -868,7 +875,7 @@ async function listBackup(dir) {
   const indexFile = path.join(dir, "index.json");
   if (existsSync(indexFile)) {
     try {
-      result.index = JSON.parse(await readFile(indexFile, "utf8"));
+      result.index = JSON.parse(await readFile(safeChild(dir, "index.json"), "utf8"));
     } catch {
       result.index = null;
     }
@@ -879,7 +886,7 @@ async function listBackup(dir) {
     const folder = path.join(sessionsDir, entry.name);
     const item = { id: entry.name, meta: null, hasCanvas: false, hasChat: false, recordings: [] };
     try {
-      item.meta = JSON.parse(await readFile(path.join(folder, "meta.json"), "utf8"));
+      item.meta = JSON.parse(await readFile(safeChild(dir, `sessions/${entry.name}/meta.json`), "utf8"));
     } catch {
       continue; // not a canvas folder
     }

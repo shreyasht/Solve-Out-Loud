@@ -61,7 +61,7 @@ describe("the computer's address", () => {
 
 describe("what a phone can reach", () => {
   let on;
-  const unlock = (code) => fetch(`${on.url}/api/unlock`, { method: "POST", body: code });
+  const unlock = (code) => fetch(`${on.url}/api/unlock`, { method: "POST", headers: { Origin: on.url }, body: code });
   const wrong = () => (on.code === "000000" ? "111111" : "000000");
 
   beforeEach(async () => {
@@ -109,8 +109,8 @@ describe("what a phone can reach", () => {
   });
 
   it("doesn't let another website use up the wrong codes", async () => {
-    for (const Origin of ["https://evil.example", "null"]) {
-      for (let i = 0; i < 5; i++) expect((await fetch(`${on.url}/api/unlock`, { method: "POST", headers: { Origin }, body: wrong() })).status).toBe(403);
+    for (const headers of [{ Origin: "https://evil.example" }, { Origin: "null" }, {}]) {
+      for (let i = 0; i < 5; i++) expect((await fetch(`${on.url}/api/unlock`, { method: "POST", headers, body: wrong() })).status).toBe(403);
     }
     expect((await fetch(`${on.url}/api/unlock`, { method: "POST", headers: { Origin: on.url }, body: on.code })).status).toBe(200);
   });

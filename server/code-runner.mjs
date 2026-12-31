@@ -119,6 +119,15 @@ export function hasSandbox() {
   return sandboxWorks;
 }
 
+// Linux can give a run its own process numbers: when its first program ends, so does everything in it.
+const OWN_PROCESSES = ["--user", "--map-current-user", "--pid", "--fork", "--kill-child"];
+let unshareWorks;
+/** True on a Linux that lets you do that. Some don't. */
+export function hasOwnProcesses() {
+  unshareWorks ??= process.platform === "linux" && spawnSync("/usr/bin/unshare", [...OWN_PROCESSES, "/bin/true"], { timeout: 10_000 }).status === 0;
+  return unshareWorks;
+}
+
 const running = new Set();
 
 /** Stops a program and everything it started. */
@@ -133,9 +142,10 @@ function killTree(child, tag, dir) {
     // already gone
   }
   if (process.platform !== "linux") return;
-  // A program can leave its group (setsid); on Linux it's still found by the tag it inherited, or by
-  // working in the run's folder. Looked for again after finding one, which may just have started another.
-  const isOurs = (pid) => readlinkSync(`/proc/${pid}/cwd`) === dir || readFileSync(`/proc/${pid}/environ`, "utf8").includes(tag);
+  if (hasOwnProcesses()) return;
+  // A program can leave its group (setsid). Here it's still found by the tag it inherited, or by working
+  // in the run's folder. Looked for again after finding one, which may just have started another.
+  const isOurs = (pid) => `${readlinkSync(`/proc/${pid}/cwd`)}/`.startsWith(`${dir}/`) || readFileSync(`/proc/${pid}/environ`, "utf8").includes(tag);
   for (let found = true, tries = 0; found && tries < 10; tries++) {
     found = false;
     for (const pid of readdirSync("/proc").filter((p) => /^\d+$/.test(p))) {
@@ -159,6 +169,7 @@ function contained(cmd, args, { dir, javaHome, input = "", timeoutMs, signal }) 
     if (hasSandbox()) line = ["/usr/bin/sandbox-exec", "-p", sandboxProfile(dir, javaHome), ...line];
     // No core dumps, and no single file over 32 MB.
     if (!IS_WIN) line = ["/bin/sh", "-c", 'ulimit -c 0; ulimit -f 65536; exec "$@"', "sh", ...line];
+    if (hasOwnProcesses()) line = ["/usr/bin/unshare", ...OWN_PROCESSES, ...line];
     const child = spawn(line[0], line.slice(1), { cwd: dir, env, windowsHide: true, detached: !IS_WIN });
     const out = { stdout: "", stderr: "" };
     let bytes = 0;
